@@ -23,6 +23,10 @@ class _FakeNotificationRepository implements NotificationRepository {
   int archiveOneCalls = 0;
   int archiveReadCalls = 0;
   final List<int> markedIds = [];
+  List<AppNotification> archivedItems = [];
+  int archivedLoadCalls = 0;
+  bool failRestore = false;
+  int restoreCalls = 0;
 
   @override
   Future<Result<List<AppNotification>>> loadNotifications() async {
@@ -59,6 +63,20 @@ class _FakeNotificationRepository implements NotificationRepository {
   Future<Result<void>> archiveNotification(int id) async {
     archiveOneCalls++;
     if (failArchiveOne) return const Left(ServerFailure('not deleted'));
+    return const Right(null);
+  }
+
+  @override
+  Future<Result<List<AppNotification>>> loadArchivedNotifications() async {
+    archivedLoadCalls++;
+    return Right(archivedItems);
+  }
+
+  @override
+  Future<Result<void>> restoreNotification(int id) async {
+    restoreCalls++;
+    if (failRestore) return const Left(ServerFailure('restore failed'));
+    archivedItems = archivedItems.where((n) => n.id != id).toList();
     return const Right(null);
   }
 }
@@ -359,6 +377,82 @@ void main() {
       await container.pump();
 
       expect(repo.loadCalls, 2);
+    });
+  });
+  group('archived notifications', () {
+    test('loads archived items separately from the inbox', () async {
+      await setUpContainer();
+      repo.archivedItems = [_seed().first];
+
+      final items = await container.read(archivedNotificationsProvider.future);
+
+      expect(items.single.id, 1);
+    });
+
+    test('restore removes the item and refreshes the inbox', () async {
+      await setUpContainer();
+      repo.archivedItems = [_seed().first];
+      await container.read(archivedNotificationsProvider.future);
+
+      final ok = await container
+          .read(archivedNotificationsProvider.notifier)
+          .restore(1);
+
+      expect(ok, isTrue);
+      expect(container.read(archivedNotificationsProvider).value, isEmpty);
+      expect(repo.restoreCalls, 1);
+      expect(repo.loadCalls, greaterThan(1));
+    });
+
+    test('reloads when the archive is opened again', () async {
+      await setUpContainer();
+      await container.read(archivedNotificationsProvider.future);
+      expect(repo.archivedLoadCalls, 1);
+
+      container.invalidate(archivedNotificationsProvider);
+      await container.read(archivedNotificationsProvider.future);
+
+      expect(repo.archivedLoadCalls, 2);
+    });
+
+    test('a failed restore keeps the archived item', () async {
+      await setUpContainer();
+      repo.archivedItems = [_seed().first];
+      repo.failRestore = true;
+      await container.read(archivedNotificationsProvider.future);
+
+      final ok = await container
+          .read(archivedNotificationsProvider.notifier)
+          .restore(1);
+
+      expect(ok, isFalse);
+      expect(container.read(archivedNotificationsProvider).value?.single.id, 1);
+    });
+
+    test('undoArchive refreshes the inbox', () async {
+      await setUpContainer();
+      await container.read(notificationControllerProvider.future);
+      final loadsBefore = repo.loadCalls;
+
+      final ok = await container
+          .read(notificationControllerProvider.notifier)
+          .undoArchive(1);
+
+      expect(ok, isTrue);
+      expect(repo.restoreCalls, 1);
+      expect(repo.loadCalls, greaterThan(loadsBefore));
+    });
+
+    test('undoArchive reports a failed restore', () async {
+      await setUpContainer();
+      await container.read(notificationControllerProvider.future);
+      repo.failRestore = true;
+
+      final ok = await container
+          .read(notificationControllerProvider.notifier)
+          .undoArchive(1);
+
+      expect(ok, isFalse);
     });
   });
 }

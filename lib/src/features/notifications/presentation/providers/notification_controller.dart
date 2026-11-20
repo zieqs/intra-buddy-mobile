@@ -123,6 +123,20 @@ class NotificationController extends AsyncNotifier<List<AppNotification>> {
     return result.fold((_) => false, (_) => true);
   }
 
+  /// Re-reads the inbox without flashing a loading state.
+  Future<void> refresh() => _refreshFromServer();
+
+  /// Undoes an archive: clears `archived_at` and reloads the inbox so the
+  /// message (and badge) come back. Returns false on failure.
+  Future<bool> undoArchive(int id) async {
+    final result = await ref
+        .read(notificationRepositoryProvider)
+        .restoreNotification(id);
+    if (result.isLeft()) return false;
+    await _refreshFromServer();
+    return true;
+  }
+
   /// Removes an already-archived notification from the local list.
   ///
   /// Kept separate from [archiveNotification] so the swipe animation can finish
@@ -132,5 +146,44 @@ class NotificationController extends AsyncNotifier<List<AppNotification>> {
     if (current == null) return;
     state = AsyncData(current.where((n) => n.id != id).toList());
     ref.read(dashboardRefreshProvider.notifier).trigger();
+  }
+}
+
+final archivedNotificationsProvider =
+    AsyncNotifierProvider<
+      ArchivedNotificationsController,
+      List<AppNotification>
+    >(ArchivedNotificationsController.new);
+
+class ArchivedNotificationsController
+    extends AsyncNotifier<List<AppNotification>> {
+  @override
+  Future<List<AppNotification>> build() async {
+    ref.watch(authUserIdProvider);
+
+    final result = await ref
+        .watch(notificationRepositoryProvider)
+        .loadArchivedNotifications();
+    return result.fold((failure) => throw failure, (items) => items);
+  }
+
+  /// Moves a notification back into the active inbox.
+  ///
+  /// Removes it from the archived list immediately, then refreshes the inbox so
+  /// the restored message (and badge) appear again. Returns false on failure.
+  Future<bool> restore(int id) async {
+    final current = state.value;
+    if (current != null) {
+      state = AsyncData(current.where((n) => n.id != id).toList());
+    }
+
+    final restored = await ref
+        .read(notificationControllerProvider.notifier)
+        .undoArchive(id);
+    if (!restored) {
+      if (current != null) state = AsyncData(current);
+      return false;
+    }
+    return true;
   }
 }

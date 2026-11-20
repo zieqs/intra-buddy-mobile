@@ -24,6 +24,19 @@ class NotificationRepositoryImpl implements NotificationRepository {
   }
 
   @override
+  Future<Result<List<AppNotification>>> loadArchivedNotifications() async {
+    try {
+      final data = await dataSource.loadArchivedNotifications();
+      final items = data
+          .map((json) => NotificationModel.fromJson(json))
+          .toList();
+      return Right(items.map((e) => e.toEntity()).toList());
+    } catch (e) {
+      return Left(ServerFailure(e.toString()));
+    }
+  }
+
+  @override
   Future<Result<void>> markAsRead(int id) async {
     try {
       await dataSource.markAsRead(id);
@@ -60,6 +73,21 @@ class NotificationRepositoryImpl implements NotificationRepository {
       if (archived.isEmpty) {
         return const Left(
           ServerFailure('Notification was not archived (RLS or missing row)'),
+        );
+      }
+      return const Right(null);
+    } catch (e) {
+      return Left(ServerFailure(e.toString()));
+    }
+  }
+
+  @override
+  Future<Result<void>> restoreNotification(int id) async {
+    try {
+      final restored = await dataSource.restoreNotification(id);
+      if (restored.isEmpty) {
+        return const Left(
+          ServerFailure('Notification was not restored (RLS or missing row)'),
         );
       }
       return const Right(null);

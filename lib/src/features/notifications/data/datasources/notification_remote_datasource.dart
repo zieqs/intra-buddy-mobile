@@ -18,6 +18,23 @@ class NotificationRemoteDataSource {
         .order('created_at', ascending: false);
   }
 
+  Future<List<Map<String, dynamic>>> loadArchivedNotifications() async {
+    return supabase
+        .from('notifications')
+        .select()
+        .eq('recipient_id', _userId)
+        .not('archived_at', 'is', null)
+        .order('created_at', ascending: false);
+  }
+
+  Future<List<Map<String, dynamic>>> restoreNotification(int id) {
+    return supabase
+        .from('notifications')
+        .update({'archived_at': null})
+        .eq('id', id)
+        .select('id');
+  }
+
   Future<void> markAllAsRead() async {
     await supabase
         .from('notifications')

@@ -6,6 +6,7 @@ import '../../domain/entities/app_notification.dart';
 import '../notification_time.dart';
 import '../providers/notification_controller.dart';
 import '../widgets/notification_image_strip.dart';
+import 'archived_notifications_screen.dart';
 
 class NotificationScreen extends ConsumerWidget {
   const NotificationScreen({super.key});
@@ -20,6 +21,20 @@ class NotificationScreen extends ConsumerWidget {
       appBar: AppBar(
         title: const Text('Notifications'),
         actions: [
+          IconButton(
+            tooltip: 'Archived notifications',
+            icon: const Icon(Icons.archive_outlined),
+            onPressed: () {
+              // Always open a fresh archive; the list can change after an
+              // archive, a restore or an "archive read".
+              ref.invalidate(archivedNotificationsProvider);
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => const ArchivedNotificationsScreen(),
+                ),
+              );
+            },
+          ),
           if (unread > 0)
             TextButton.icon(
               onPressed: () => ref
@@ -111,12 +126,53 @@ class NotificationScreen extends ConsumerWidget {
                   (item) => _NotificationCard(
                     notification: item,
                     isFirst: group.items.first == item,
+                    onArchived: () => _handleArchived(context, ref, item),
                   ),
                 ),
               ],
             ],
           );
         },
+      ),
+    );
+  }
+
+  /// Runs after a card is dismissed. Kept on the screen (not the card) because
+  /// the card is removed from the tree by this point, so its context and ref
+  /// must not be used to show the snackbar.
+  void _handleArchived(
+    BuildContext context,
+    WidgetRef ref,
+    AppNotification notification,
+  ) {
+    ref
+        .read(notificationControllerProvider.notifier)
+        .removeArchived(notification.id);
+
+    final messenger = ScaffoldMessenger.of(context);
+    // Replace any message that is still on screen (e.g. "Archived 3 read
+    // notifications.") so the Undo action is immediately visible instead of
+    // queued behind it.
+    messenger.clearSnackBars();
+    messenger.showSnackBar(
+      SnackBar(
+        content: const Text('Notification archived'),
+        action: SnackBarAction(
+          label: 'Undo',
+          onPressed: () async {
+            final restored = await ref
+                .read(notificationControllerProvider.notifier)
+                .undoArchive(notification.id);
+            if (restored) return;
+            messenger.showSnackBar(
+              const SnackBar(
+                content: Text(
+                  "Couldn't restore the notification. Please try again.",
+                ),
+              ),
+            );
+          },
+        ),
       ),
     );
   }
@@ -207,8 +263,13 @@ class _NotificationGroup {
 class _NotificationCard extends ConsumerWidget {
   final AppNotification notification;
   final bool isFirst;
+  final VoidCallback onArchived;
 
-  const _NotificationCard({required this.notification, this.isFirst = false});
+  const _NotificationCard({
+    required this.notification,
+    required this.onArchived,
+    this.isFirst = false,
+  });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -231,11 +292,7 @@ class _NotificationCard extends ConsumerWidget {
         ),
         child: const Icon(Icons.archive_outlined, color: Colors.white),
       ),
-      onDismissed: (_) {
-        ref
-            .read(notificationControllerProvider.notifier)
-            .removeArchived(notification.id);
-      },
+      onDismissed: (_) => onArchived(),
       confirmDismiss: (_) async {
         final messenger = ScaffoldMessenger.of(context);
         final archived = await ref

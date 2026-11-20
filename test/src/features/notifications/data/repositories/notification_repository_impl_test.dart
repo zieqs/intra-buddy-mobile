@@ -156,4 +156,60 @@ void main() {
       expect(result.isLeft(), isTrue);
     });
   });
+  group('loadArchivedNotifications', () {
+    test('maps archived rows', () async {
+      when(
+        () => dataSource.loadArchivedNotifications(),
+      ).thenAnswer((_) async => [_row(id: 9, isRead: true)]);
+
+      final result = await repository.loadArchivedNotifications();
+
+      expect(result.isRight(), isTrue);
+      result.fold((_) => fail('expected rows'), (items) {
+        expect(items.single.id, 9);
+      });
+    });
+
+    test('turns a lookup error into a failure', () async {
+      when(
+        () => dataSource.loadArchivedNotifications(),
+      ).thenThrow(Exception('offline'));
+
+      final result = await repository.loadArchivedNotifications();
+
+      expect(result.isLeft(), isTrue);
+    });
+  });
+
+  group('restoreNotification', () {
+    test('succeeds when a row is restored', () async {
+      when(() => dataSource.restoreNotification(9)).thenAnswer(
+        (_) async => [
+          {'id': 9},
+        ],
+      );
+
+      final result = await repository.restoreNotification(9);
+
+      expect(result.isRight(), isTrue);
+    });
+
+    test('fails when nothing was restored', () async {
+      when(() => dataSource.restoreNotification(9)).thenAnswer((_) async => []);
+
+      final result = await repository.restoreNotification(9);
+
+      expect(result.isLeft(), isTrue);
+    });
+
+    test('fails when the data source throws', () async {
+      when(
+        () => dataSource.restoreNotification(9),
+      ).thenThrow(Exception('offline'));
+
+      final result = await repository.restoreNotification(9);
+
+      expect(result.isLeft(), isTrue);
+    });
+  });
 }
