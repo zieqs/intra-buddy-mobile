@@ -22,7 +22,8 @@ phone, using the sideloaded APK.
 - [ ] Install it once on your own phone and smoke-test sign-in, Journey and Notifications.
 - [ ] Confirm the Supabase project is awake (open the app or the dashboard; free tier pauses after inactivity).
 - [ ] Confirm semester **14 `UAT Test Semester 2026`** still has `registration_open = true` (testers create their own accounts).
-- [ ] Decide whether `uatone@s.unikl.edu.my` / `uattwo@s.unikl.edu.my` are shared with testers who cannot access their student inbox for confirmation. Credentials are **not** written in this kit.
+- [ ] Confirm email verification stays **disabled** for UAT (testers use fake addresses). Credentials for the shared accounts are **not** written in this kit.
+- [ ] Pick a per-tester address scheme, e.g. `uat.<tester>.<ddmm>@s.unikl.edu.my`.
 - [ ] Send the APK and `04-tester-install-guide.md` to testers ahead of time.
 - [ ] Prepare a shared folder (Drive/OneDrive) for screenshots and the filled `bug-log.csv`.
 
@@ -46,5 +47,5 @@ jobs, documents, notifications (including archive/restore/Undo), chatbot,
 profile, settings, offline behaviour, rotation, large text.
 
 **Out of scope for this round:** iOS, push notifications (FCM), the coordinator
-web dashboard, email deliverability (confirmation mail), and visual design
+web dashboard, email delivery (confirmation is off), and visual design
 sign-off.

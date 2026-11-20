@@ -33,8 +33,9 @@ abilities — if something is confusing, slow or broken, that is useful data.
 
 **Ground rules**
 
-- Use your own student email to create the account, or the shared account the
-  facilitator gives you.
+- Create the account with a fake address that ends in `@s.unikl.edu.my` and is
+  unique to you, e.g. `uat.t1.2211@s.unikl.edu.my`. **Email verification is
+  disabled for UAT**, so you do not need access to that inbox.
 - Data you enter is stored on our test database and may be visible to the
   facilitator. Use initials if you prefer.
 - Please don't uninstall the app mid-session; if you must, tell the
@@ -45,7 +46,9 @@ abilities — if something is confusing, slow or broken, that is useful data.
 
 **Known and intentional**
 
-- Signup requires an email confirmation from your `@s.unikl.edu.my` inbox.
+- Signup accepts any unused `@s.unikl.edu.my` address because email
+  confirmation is off on the test project. Production will require a real
+  inbox.
 - The app is not on the Play Store; the install prompt is expected.
 - A logbook week is marked **submitted** by you after uploading it through
   the INTRA portal — the app does not upload it.

@@ -14,25 +14,29 @@ Don't spend more than 2 minutes on one step — log it and move on.
 
 ### A1 — Create a new account
 
+Email verification is **turned off** on the test project, so use a fake address
+that is unique to you: `uat.<tester>.<ddmm>@s.unikl.edu.my`
+(for example `uat.t1.2211@s.unikl.edu.my`). No inbox is needed.
+
 1. Open the app (fresh install). Tap **Create account** / **Sign up**.
 2. Step 1: leave everything empty and tap **NEXT**.
-3. Enter your own details: full name, 11-digit student ID, `@s.unikl.edu.my`
-   email, 9–12 digit phone. Tap **NEXT**.
+3. Enter a full name, any 11-digit student ID, your fake `@s.unikl.edu.my`
+   address and a 9–12 digit phone number. Tap **NEXT**.
 4. Step 2: enter a password shorter than 6 characters, then a mismatched
    confirmation.
 5. Enter a valid password (6+ chars) twice and submit.
 
 **Should see:** field-level messages on step 1; “Password must be at least 6
-characters”; “Passwords do not match”; then a confirmation screen saying the
-link was sent to your email.
+characters”; “Passwords do not match”; then the app goes **straight to the
+Journey** — no confirmation email, because verification is disabled.
 
-**Check:** the confirmation email arrives (check spam). Open the link, return
-to the app and sign in.
+**Check:** the account reaches the Journey with its 14 weeks (task A2). If the
+address says it is already registered, pick a different prefix.
 
 `Result: ____  Bug: ______`
 
-> Facilitator: if the confirmation mail is slow, this is email infrastructure,
-> not the app — give the tester a pre-created account and note it.
+> Facilitator: do **not** enable “Confirm email” for this UAT round — testers
+> do not have real inboxes for these addresses. Production must turn it on.
 
 ### A2 — First load on a brand-new account
 

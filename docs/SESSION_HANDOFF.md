@@ -31,7 +31,7 @@ Snapshot of the project state so a new session can start without re-reading the 
 
 ## Completed features
 
-- **Auth** — 3-step signup, `@s.unikl.edu.my` validation, email confirmation, specific error messages, stable single-instance router, session guard.
+- **Auth** — 3-step signup, `@s.unikl.edu.my` validation, specific error messages, stable single-instance router, session guard. (Email confirmation is currently disabled on the project — see Database.)
 - **Journey (home)** — chaptered trail of preparation milestones and the 14 logbook weeks, next-task card, streak copy, celebration overlay with chime/haptics.
 - **Enrollment gate** — resolves the student's current semester through `EnrollmentRepository`; shows a pending screen when none exists.
 - **Checklist** — batched fetch + batch insert (no N+1), optimistic toggle; its UI is the journey trail.
@@ -58,6 +58,7 @@ Snapshot of the project state so a new session can start without re-reading the 
 - **UAT data (21 Nov 2026):**
   - Semester **id 14 `UAT Test Semester 2026`**, 9 Nov 2026 – 15 Feb 2027, `registration_open = true`; new accounts are auto-enrolled and get 14 weeks seeded on first load.
   - 10 checklist templates (4 before / 3 during / 3 after); **13 published FAQs** of 14 rows.
+  - **Email confirmation is disabled** on the project: signup returns a confirmed session, no mail is sent, and the app drops straight to the Journey. Testers create fake `uat.<tester>.<ddmm>@s.unikl.edu.my` addresses. Turn confirmation on (and require real inboxes) before any production rollout.
   - `uatone@s.unikl.edu.my` — week 1 submitted late (due 16 Nov, submitted 21 Nov), week 2 current/unsubmitted, 4 archived notifications + an unread "UAT check-in".
   - `uattwo@s.unikl.edu.my` — fresh account with 14 weeks and 10 incomplete checklist rows.
   - Local reminder verified for 22 Nov 2026 09:00; weekly alarms through 14 Feb.
@@ -90,7 +91,7 @@ Snapshot of the project state so a new session can start without re-reading the 
 
 - Kit is in `docs/uat/`: briefing, test script (`02`), bug form (`03`), install guide (`04`) and `bug-log.csv`.
 - Install `build/app/outputs/flutter-apk/app-release.apk` (`adb install -r`), uninstall the old build first if the launcher icon looks stale.
-- Use `uatone@s.unikl.edu.my` for the guided script and `uattwo@s.unikl.edu.my` for a fresh-account run (optional: signup while `registration_open = true`).
+- Testers create their own **fake** accounts (`uat.<tester>.<ddmm>@s.unikl.edu.my`) while `registration_open = true`; no email inbox is needed because confirmation is off. `uatone` / `uattwo` are facilitator reference accounts.
 - Keep at least one unread notification so the badge, unread styling and "Mark all read" are visible.
 - Run the offline check with airplane mode: every screen must fail in ~10 s with Try again, not hang.
 - Trigger the local reminder: keep week 2 unsubmitted until 09:00 on 22 Nov (or schedule a week ending soon).

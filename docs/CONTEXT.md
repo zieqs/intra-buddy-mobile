@@ -300,6 +300,8 @@ User role is stored in `public.users.role` with check constraint: `student`, `co
 | Session check | `authService.currentUser` for routing; datasources call `requireUserId()`, which clears a stale session and throws `SessionExpiredException` |
 | Auth stream | `authService.authStateChanges` → Riverpod `authStateProvider` (StreamProvider) |
 
+> **Project setting (UAT):** email confirmation is **disabled** (`Confirm email` off), so `signUp` returns an already-confirmed session and no mail is sent. The app still navigates to `/email-confirmation`, but the router redirect moves a signed-in user to `/dashboard`, so testers never see that screen. Enable confirmation (and require real inboxes) before any real student rollout; with it off, any `@s.unikl.edu.my` string can register.
+
 ### Onboarding & semester assignment
 
 Students do not choose their semester. The signup screen shows the session the

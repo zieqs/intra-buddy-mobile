@@ -63,8 +63,8 @@ evidence:  uat-03-undo-duplicate.mp4
 - No **push** notifications; reminders are local and only fire when due.
 - The app staying in **portrait**.
 - Release builds have no “Send test notification”.
-- Signup needs the email confirmation link — report only if the link itself
-  fails or the app shows an error.
+- **No confirmation email** is sent; signup finishes with the account already
+  verified and drops you on the Journey. That is deliberate for UAT.
 - The “FYP 1” question no longer gets an FAQ answer (unpublished on purpose).
 - Offline requests fail after about 10 seconds — report if it takes much
   longer, hangs forever, or shows a blank page.

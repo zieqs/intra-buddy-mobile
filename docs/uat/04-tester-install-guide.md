@@ -7,7 +7,9 @@ file directly. It takes about two minutes.
 
 - An Android phone running **Android 7.0 or newer**.
 - About **150 MB** free space (the APK is ~63 MB).
-- Access to your **`@s.unikl.edu.my`** email inbox (for the signup confirmation).
+- An unused **`@s.unikl.edu.my`** address for signup. A fake one is fine
+  (`uat.t1.2211@s.unikl.edu.my`) — email verification is disabled for UAT, so
+  you don't need a real inbox.
 - The file `app-release.apk` from the facilitator.
 
 ## Install from a file (most testers)
@@ -43,9 +45,10 @@ adb install build/app/outputs/flutter-apk/app-release.apk
 1. Open **INTRA Buddy**.
 2. Allow **notifications** when asked — this is how logbook reminders reach
    you. The rest of the app works without it.
-3. Tap **Create account** and follow the two steps. Use your real student
-   email so the confirmation link arrives.
-4. Open the link in your inbox, then return to the app and sign in.
+3. Tap **Create account** and follow the two steps. Use a fake but unused
+   `@s.unikl.edu.my` address (e.g. `uat.t1.2211@s.unikl.edu.my`). Email
+   verification is disabled for UAT, so no confirmation mail is sent.
+4. Signing up takes you straight to the **Journey** — there is no email step.
 5. Check **Profile → Settings**: the version must read **1.0.0+1**.
 
 ## Troubleshooting
@@ -56,7 +59,7 @@ adb install build/app/outputs/flutter-apk/app-release.apk
 | “Blocked by Play Protect” | **More details → Install anyway** — the build is debug-signed. |
 | Nothing happens when tapping the APK | Enable “Install unknown apps” for the Files app, then retry. |
 | Icon still looks like the old app | Uninstall first; Android caches launcher icons. |
-| Confirmation email never arrives | Wait 2 minutes, check spam. If still missing, tell the facilitator — that is email delivery, not the app. |
+| “An account with this email already exists” on signup | Pick a different fake prefix (`uat.t2.2211@…`). |
 | “Failed to connect” on first sign-in | Check your connection; requests time out after ~10 seconds by design. |
 | Reminder test | Reminders fire at **09:00 the day before** an unsubmitted week's due date; they are local to the device. |
 
