@@ -1,0 +1,2 @@
+bug_id,task_id,tester_id,date_time,build,device,android,screen,steps,expected,actual,severity,frequency,evidence,notes,status,owner,fix_commit
+EXAMPLE-A1,A1,T1,2026-11-22 09:15,1.0.0+1,Pixel 7,14,Signup,"1. Open signup; 2. Tap NEXT with empty fields","Inline messages: full name, student ID, email, phone","Only the email field showed a message",S2,Always,screenshots/uat-01.png,"Missing-field validation on step 1",Open,,

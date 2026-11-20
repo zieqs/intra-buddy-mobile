@@ -67,6 +67,7 @@ Snapshot of the project state so a new session can start without re-reading the 
 ## Where things live
 
 - `docs/CONTEXT.md` — architecture, routing, schema, feature deep dives, theme, known issues.
+- `docs/uat/` — session briefing, 21-task test script, bug-report form, install guide and CSV bug log.
 - `supabase/README.md` — database status, baseline procedure, remaining advisories.
 - `lib/src/app/` — router, theme, shared shell widgets (`BuddyTopBar`, `BuddyDock`, `BrandMark`).
 - `lib/src/core/` — auth service, errors, logger, timeout client, shared providers.
@@ -87,6 +88,7 @@ Snapshot of the project state so a new session can start without re-reading the 
 
 ## UAT checklist
 
+- Kit is in `docs/uat/`: briefing, test script (`02`), bug form (`03`), install guide (`04`) and `bug-log.csv`.
 - Install `build/app/outputs/flutter-apk/app-release.apk` (`adb install -r`), uninstall the old build first if the launcher icon looks stale.
 - Use `uatone@s.unikl.edu.my` for the guided script and `uattwo@s.unikl.edu.my` for a fresh-account run (optional: signup while `registration_open = true`).
 - Keep at least one unread notification so the badge, unread styling and "Mark all read" are visible.
