@@ -114,8 +114,9 @@ class _JobFormState extends ConsumerState<_JobForm> {
                   labelText: 'Company name',
                   prefixIcon: Icon(Icons.business_rounded),
                 ),
-                validator: (value) =>
-                    value == null || value.trim().isEmpty ? 'Required' : null,
+                validator: (value) => value == null || value.trim().isEmpty
+                    ? 'Enter the company name'
+                    : null,
               ),
               const SizedBox(height: 12),
               TextFormField(

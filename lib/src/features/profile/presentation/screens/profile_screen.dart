@@ -158,8 +158,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                           labelText: 'Full Name',
                           prefixIcon: Icon(Icons.person_outlined),
                         ),
-                        validator: (v) =>
-                            v == null || v.trim().isEmpty ? 'Required' : null,
+                        validator: (v) => v == null || v.trim().isEmpty
+                            ? 'Enter your full name'
+                            : null,
                       ),
                       const SizedBox(height: 16),
                       TextFormField(
