@@ -90,7 +90,7 @@ Snapshot of the project state so a new session can start without re-reading the 
 ## UAT checklist
 
 - Kit is in `docs/uat/`: briefing, test script (`02`), bug form (`03`), install guide (`04`) and `bug-log.csv`.
-- Install `build/app/outputs/flutter-apk/app-release.apk` (`adb install -r`), uninstall the old build first if the launcher icon looks stale.
+- Install `build/app/outputs/flutter-apk/INTRABuddy-1.0.0.apk` (`adb install -r`), uninstall the old build first if the launcher icon looks stale.
 - Testers create their own **fake** accounts (`uat.<tester>.<ddmm>@s.unikl.edu.my`) while `registration_open = true`; no email inbox is needed because confirmation is off. `uatone` / `uattwo` are facilitator reference accounts.
 - Keep at least one unread notification so the badge, unread styling and "Mark all read" are visible.
 - Run the offline check with airplane mode: every screen must fail in ~10 s with Try again, not hang.

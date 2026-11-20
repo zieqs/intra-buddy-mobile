@@ -10,14 +10,14 @@ file directly. It takes about two minutes.
 - An unused **`@s.unikl.edu.my`** address for signup. A fake one is fine
   (`uat.t1.2211@s.unikl.edu.my`) — email verification is disabled for UAT, so
   you don't need a real inbox.
-- The file `app-release.apk` from the facilitator.
+- The file `INTRABuddy-1.0.0.apk` from the facilitator.
 
 ## Install from a file (most testers)
 
 1. Save the APK somewhere easy to find — **Downloads** or **Files**.
    If it arrived through a chat app, download it first; don't install from the
    chat preview.
-2. Open **Files** (or **My Files**) → **Downloads** → tap `app-release.apk`.
+2. Open **Files** (or **My Files**) → **Downloads** → tap `INTRABuddy-1.0.0.apk`.
 3. Android asks to allow installs from this app:
    - Tap **Settings** on the prompt → enable **Allow from this source** →
      go back.
@@ -29,7 +29,7 @@ file directly. It takes about two minutes.
 
 ```bash
 # From the repo root, with the phone connected and USB debugging on
-adb install -r build/app/outputs/flutter-apk/app-release.apk
+adb install -r build/app/outputs/flutter-apk/INTRABuddy-1.0.0.apk
 ```
 
 `-r` keeps existing data. If you see `INSTALL_FAILED_UPDATE_INCOMPATIBLE`, the
@@ -37,7 +37,7 @@ old build was signed differently:
 
 ```bash
 adb uninstall com.example.intra_buddy_mobile_v2
-adb install build/app/outputs/flutter-apk/app-release.apk
+adb install build/app/outputs/flutter-apk/INTRABuddy-1.0.0.apk
 ```
 
 ## First launch

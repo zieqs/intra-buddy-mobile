@@ -18,7 +18,7 @@ phone, using the sideloaded APK.
 
 **Before the session**
 
-- [ ] Build the artifact: `flutter build apk --release` (output: `build/app/outputs/flutter-apk/app-release.apk`).
+- [ ] Build the artifact: `flutter build apk --release`, then copy it to `INTRABuddy-1.0.0.apk` (the build output is `build/app/outputs/flutter-apk/app-release.apk`).
 - [ ] Install it once on your own phone and smoke-test sign-in, Journey and Notifications.
 - [ ] Confirm the Supabase project is awake (open the app or the dashboard; free tier pauses after inactivity).
 - [ ] Confirm semester **14 `UAT Test Semester 2026`** still has `registration_open = true` (testers create their own accounts).
