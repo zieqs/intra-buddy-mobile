@@ -75,5 +75,62 @@ void main() {
         isNull,
       );
     });
+
+    test('ignores a generic keyword such as "time"', () {
+      const reminders = FaqEntry(
+        id: 3,
+        question: 'When are logbook reminders sent?',
+        answer: 'Every Sunday at 09:00.',
+        keywords: ['reminder', 'notification', 'deadline', 'time'],
+      );
+
+      expect(
+        matchFaq("What's the time now?", const [reminders, _logbook]),
+        isNull,
+      );
+    });
+
+    test('matches a keyword once the wording is on topic', () {
+      const reminders = FaqEntry(
+        id: 3,
+        question: 'When are logbook reminders sent?',
+        answer: 'Every Sunday at 09:00.',
+        keywords: ['reminder', 'notification', 'deadline', 'time'],
+      );
+
+      expect(
+        matchFaq('when are reminders sent?', const [reminders, _logbook]),
+        same(reminders),
+      );
+    });
+
+    test('does not match a keyword inside a longer word', () {
+      const late = FaqEntry(
+        id: 4,
+        question: 'What happens if I submit my logbook late?',
+        answer: 'You can still submit it late.',
+        keywords: ['late'],
+      );
+
+      expect(matchFaq('these are related', const [late]), isNull);
+    });
+
+    test('needs more than one weak shared word', () {
+      expect(
+        matchFaq('tell me about the internship', const [_deadline]),
+        isNull,
+      );
+    });
+
+    test('matches common suffixes of a keyword', () {
+      const late = FaqEntry(
+        id: 4,
+        question: 'What happens if I submit my logbook late?',
+        answer: 'You can still submit it late.',
+        keywords: ['submitted'],
+      );
+
+      expect(matchFaq('I already submitted it', const [late]), same(late));
+    });
   });
 }
