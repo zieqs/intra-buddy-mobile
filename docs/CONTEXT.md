@@ -396,11 +396,12 @@ The bottom bar is the custom `BuddyDock`: four tabs (Journey, Logbook, Jobs, Bud
 - **Sending:** the user message is written first, the FAQ lookup runs, then the answer streams in after a short "thinking" pause and is persisted when streaming completes. `stopStreaming()` finishes an in-flight answer; a second send is ignored while one is processing.
 - **FAQ matching:** `matchFaq` in `domain/match_faq.dart` (pure, typed with `FaqEntry`):
   - +10 if the message contains the FAQ question
-  - +5 per matching keyword
-  - +1 per shared word longer than three characters
+  - +5 per keyword found as a whole word (common suffixes allowed, so "reminders" hits "reminder")
+  - +1 per shared meaningful word longer than three characters
+  - Filler words (what/when/your/time…) and filler keywords are ignored, and a score of 1 is not enough to win, so an unrelated question falls through to the fallback instead of returning a random FAQ
   - Best match becomes the assistant reply; a coordinator fallback message is used when nothing matches
 - **UI:** Message bubbles with role-based styling, a chat-history drawer, thinking-trace panel, stop button, an empty state with the brand mark and example prompts
-- **Coverage:** 16 tests across the matcher, repository and controller
+- **Coverage:** 22 tests across the matcher, repository and controller
 - **Auto-initialization:** Loads the latest session on app start, or creates a new one
 
 ### 10.5 My Documents
@@ -415,6 +416,7 @@ The bottom bar is the custom `BuddyDock`: four tabs (Journey, Logbook, Jobs, Bud
 - **Rename:** Updates the document's display name (the stored object key stays unchanged)
 - **Download:** Saves the file to the device through the system "Save to…" picker (SAF on Android) — no storage permission required
 - **Delete:** Removes both storage file and DB row (with confirmation dialog)
+- **Refresh:** pull-to-refresh re-reads the list without clearing it; a failed refresh keeps the current rows and shows a SnackBar. The empty state is scrollable so the gesture works there too.
 - **States:** loading, error, empty, data with file type icons (PDF red, DOC blue, image green, etc.)
 - **Upload flow:** Choose source → pick file → name dialog → upload
 
@@ -425,9 +427,10 @@ The bottom bar is the custom `BuddyDock`: four tabs (Journey, Logbook, Jobs, Bud
 - **Table:** `notifications` — personal messages plus one per-student copy of each broadcast
 - **Broadcasts:** `broadcast_messages` stays the source of truth. Database triggers fan a copy out to every student when `target_roles` includes `students_all`, sync title/body/images when the broadcast is edited, and delete the copies when the broadcast is deleted.
 - **Images:** broadcast images are copied into `image_paths`; the card shows up to three thumbnails (public `broadcast-media` bucket) and opens a zoomable full-screen viewer.
-- **Logic:** Loading never mutates read state. Unread items show a dot + bold title; the shell bell shows an unread-count badge. Tapping an item marks it read; "Mark all read" clears the rest. Swipe-to-archive sets `archived_at` after the server confirms; a failed archive keeps the row with a SnackBar. Archived rows are filtered out of the inbox but retained for INTRA delivery records. Live updates arrive via Supabase Realtime (Postgres Changes on `notifications`, filtered by `recipient_id`), so new broadcasts update the badge without restarting the app.
+- **Logic:** Loading never mutates read state. Unread items show a tinted card, a dot, a "New" label and a heavier title; the shell bell shows an unread-count badge. Tapping an item marks it read; "Mark all read" clears the rest. Swipe-to-archive sets `archived_at` after the server confirms; the card leaves the list and a "Notification archived · Undo" SnackBar appears. A failed archive keeps the row with a SnackBar. Live updates arrive via Supabase Realtime (Postgres Changes on `notifications`, filtered by `recipient_id`), so new broadcasts update the badge without restarting the app.
 - **Grouping:** Today / This Week / Earlier (computed locally from `created_at`)
 - **Archive read:** app-bar overflow action archives every read notification in one call (unread items are kept), with a confirmation dialog and a count in the SnackBar. Rows are retained with `archived_at` for the INTRA office; nothing is hard-deleted by students.
+- **Archived list:** the app-bar archive action opens `ArchivedNotificationsScreen`, which reloads every time it opens so results of "Archive read" or a swipe show immediately. Each row has a **Restore** action that clears `archived_at` and refreshes the inbox and badge; a failed restore keeps the row and reports it. The empty state explains that archived notifications are kept for reference.
 - **Coordinator access:** coordinators can select broadcast copies (including read/archived state) for delivery records; personal notifications remain private to their recipient.
 - **States:** loading, error, empty ("You're all caught up!"), grouped list
 
@@ -436,8 +439,8 @@ The bottom bar is the custom `BuddyDock`: four tabs (Journey, Logbook, Jobs, Bud
 - **Screen:** `LogbookScreen` (ConsumerStatefulWidget, refreshes on resume)
 - **Provider:** `logbookControllerProvider` — `AsyncNotifier<List<LogbookWeek>>`
 - **Table:** `weekly_logbook_tracking`
-- **UI:** Header card with `Week N of 14`, submitted count and progress. Week cards are date-aware via `buildLogbookSummary`:
-  - **submitted** (teal, undo action)
+- **UI:** Header card with `Week N of 14`, submitted count and progress, and an **OTHER WEEKS** list for everything outside the pinned current week. Week cards are date-aware via `buildLogbookSummary`:
+  - **submitted** (blue, undo action); a week submitted after its due date reads **Submitted late**
   - **current** (blue, "This week")
   - **due soon** (amber, within 3 days)
   - **overdue** (red; late weeks stay submittable)
@@ -792,19 +795,29 @@ The app uses **Material 3** with a custom light theme.
 - Active semester: **`INTRA Session 1 2026/2027`**, 1 Nov 2026 – 7 Feb 2027 (`is_active = true`, `registration_open = false`).
 - 14 logbook weeks ending 8 Nov 2026 → 7 Feb 2027; weeks 1–2 submitted, week 3 in progress.
 - Demo account: `hazieq.azrul@s.unikl.edu.my` (email confirmed, enrolled in the active semester).
-- 10 checklist items (4 completed), 4 job applications, 2 documents, 6 FAQs.
-- 12 notifications, **0 unread** — mark 2–3 unread before a demo so the badge and "archive read" flow are visible.
+- 10 checklist items (4 completed), 4 job applications, 2 documents.
+- Notifications seeded so the badge and "archive read" flow are visible.
 - Migration backups: `_demo_backup_semesters_20261029`, `_demo_backup_weeks_20261029` — drop once no longer needed.
+
+### UAT data (prepared 21 Nov 2026)
+
+- Semester **id 14 `UAT Test Semester 2026`**, 9 Nov 2026 – 15 Feb 2027, `registration_open = true`. New signups are auto-enrolled here, and each account gets its 14 logbook weeks seeded on first load.
+- 10 checklist templates (4 before / 3 during / 3 after) and 14 weeks per enrolled account.
+- **13 published FAQs** of 14 rows: the stray "FYP 1" entry is unpublished. The reminder FAQ keywords are `reminder, notification, deadline` (no generic `time`).
+- `uatone@s.unikl.edu.my` — week 1 submitted late (due 16 Nov, submitted 21 Nov), week 2 current/unsubmitted, 4 archived notifications plus an unread "UAT check-in".
+- `uattwo@s.unikl.edu.my` — fresh account with 14 weeks and 10 incomplete checklist rows.
+- Local reminder verified for 22 Nov 2026 09:00 (Week 2), weekly alarms through 14 Feb.
+- Close `registration_open` on semester 14 after UAT.
 
 ### Known Issues
 
 1. **No remote push yet:** Android FCM is deferred; iOS push additionally requires a paid Apple Developer Program account (APNs entitlement). Students get local logbook reminders and in-app realtime updates only.
 2. **Reminders reschedule only when data loads:** the device plan refreshes when the journey/logbook loads. If semester dates change in the database, reminders correct on the next app open.
-3. **No unarchive UI:** archived notifications are retained for INTRA records but students can only see active ones.
-4. **No autoDispose on providers:** providers live for the app session. Acceptable at this size; user-scoped providers invalidate on auth changes.
-5. **Inconsistent controller patterns:** jobs/documents use `fold()` + `invalidateSelf()`, checklist/logbook use optimistic state. Both work but aren't uniform.
-6. **Release APK is debug-signed:** fine for sideloading, rejected by Google Play; needs an upload keystore before publishing.
-7. **No integration/E2E tests:** 279 unit and widget tests cover the features, but router + Supabase + storage are never exercised together.
+3. **No autoDispose on providers:** providers live for the app session. Acceptable at this size; user-scoped providers invalidate on auth changes.
+4. **Inconsistent controller patterns:** jobs/documents use `fold()` + `invalidateSelf()`, checklist/logbook use optimistic state. Both work but aren't uniform.
+5. **Release APK is debug-signed:** fine for sideloading, rejected by Google Play; needs an upload keystore before publishing.
+6. **No integration/E2E tests:** 313 unit and widget tests cover the features, but router + Supabase + storage are never exercised together.
+7. **Document size is not shown:** `digital_wallet_items` has no `file_size` column, so the list shows type and date only. Deferred; would need a schema change plus a backfill.
 8. **Migration history drift:** seven applied migrations have no file in the repo and seven filenames use different timestamps, so `supabase db push` is unsafe until a baseline is adopted. See `supabase/README.md`.
 9. **Two deny-all tables:** `coordinator_student_assignments` and `student_management_audit` have RLS enabled with no policies, so only the service role can read them. Decide with the web dashboard whether that is intended.
 10. **`.env` is bundled as a Flutter asset:** only the publishable key lives there, but never add a server secret; it would ship inside the APK.
