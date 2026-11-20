@@ -1,0 +1,104 @@
+import 'package:dartz/dartz.dart';
+import 'package:flutter/foundation.dart' show Uint8List;
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:intra_buddy_mobile_v2/src/app/theme/app_theme.dart';
+import 'package:intra_buddy_mobile_v2/src/core/errors/failures.dart';
+import 'package:intra_buddy_mobile_v2/src/core/providers/auth_state_provider.dart';
+import 'package:intra_buddy_mobile_v2/src/features/my_documents/domain/entities/document_item.dart';
+import 'package:intra_buddy_mobile_v2/src/features/my_documents/domain/repositories/document_repository.dart';
+import 'package:intra_buddy_mobile_v2/src/features/my_documents/presentation/providers/document_controller.dart';
+import 'package:intra_buddy_mobile_v2/src/features/my_documents/presentation/screens/my_documents_screen.dart';
+
+class _FakeDocumentRepository implements DocumentRepository {
+  _FakeDocumentRepository(this.items);
+
+  List<DocumentItem> items;
+  int loadCalls = 0;
+
+  @override
+  Future<Result<List<DocumentItem>>> loadDocuments() async {
+    loadCalls++;
+    return Right(items);
+  }
+
+  @override
+  Future<Result<Uint8List>> downloadDocument(String storagePath) async =>
+      const Left(ServerFailure('not used'));
+
+  @override
+  Future<Result<DocumentItem>> uploadDocument({
+    required String filePath,
+    required String itemName,
+    String? notes,
+  }) async => const Left(ServerFailure('not used'));
+
+  @override
+  Future<Result<void>> renameDocument(int id, String itemName) async =>
+      const Left(ServerFailure('not used'));
+
+  @override
+  Future<Result<void>> deleteDocument(int id, String storagePath) async =>
+      const Left(ServerFailure('not used'));
+}
+
+DocumentItem _document(int id, String name) => DocumentItem(
+  id: id,
+  itemName: name,
+  filePath: 'student/$name.pdf',
+  fileType: 'pdf',
+  uploadedAt: DateTime(2026, 11, 20),
+);
+
+void main() {
+  Future<_FakeDocumentRepository> pumpScreen(
+    WidgetTester tester, {
+    bool empty = false,
+  }) async {
+    final repo = _FakeDocumentRepository(
+      empty ? [] : [_document(1, 'Offer Letter')],
+    );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          authUserIdProvider.overrideWithValue('student-1'),
+          documentRepositoryProvider.overrideWithValue(repo),
+        ],
+        child: MaterialApp(
+          theme: AppTheme.light,
+          home: const MyDocumentsScreen(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    return repo;
+  }
+
+  testWidgets('pull-to-refresh reloads the list', (tester) async {
+    final repo = await pumpScreen(tester);
+    expect(repo.loadCalls, 1);
+
+    await tester.fling(find.byType(ListView), const Offset(0, 320), 1200);
+    await tester.pumpAndSettle();
+
+    expect(repo.loadCalls, 2);
+    expect(find.text('Offer Letter'), findsOneWidget);
+  });
+
+  testWidgets('pull-to-refresh works from the empty state', (tester) async {
+    final repo = await pumpScreen(tester, empty: true);
+    expect(repo.loadCalls, 1);
+    expect(find.text('No documents yet'), findsOneWidget);
+
+    await tester.fling(
+      find.byType(SingleChildScrollView),
+      const Offset(0, 320),
+      1200,
+    );
+    await tester.pumpAndSettle();
+
+    expect(repo.loadCalls, 2);
+  });
+}

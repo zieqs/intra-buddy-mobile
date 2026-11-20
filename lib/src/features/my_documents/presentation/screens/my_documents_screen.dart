@@ -23,56 +23,94 @@ class MyDocumentsScreen extends ConsumerWidget {
         backgroundColor: AppColors.secondary,
         child: const Icon(Icons.add, color: Colors.white),
       ),
-      body: docsState.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, _) => Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              const Icon(Icons.error_outline, size: 48, color: AppColors.error),
-              const SizedBox(height: 16),
-              Text(
-                'Failed to load documents',
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-              const SizedBox(height: 8),
-              TextButton(
-                onPressed: () => ref.invalidate(documentControllerProvider),
-                child: const Text('Retry'),
-              ),
-            ],
-          ),
-        ),
-        data: (items) {
-          if (items.isEmpty) {
-            return Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(Icons.folder_outlined, size: 64, color: context.muted),
-                  const SizedBox(height: 16),
-                  Text(
-                    'No documents yet',
-                    style: Theme.of(context).textTheme.titleLarge,
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'Tap + to upload your first document',
-                    style: Theme.of(
-                      context,
-                    ).textTheme.bodyMedium?.copyWith(color: context.muted),
-                  ),
-                ],
+      body: RefreshIndicator(
+        onRefresh: () async {
+          ref.invalidate(documentControllerProvider);
+          try {
+            await ref.read(documentControllerProvider.future);
+          } catch (error, stackTrace) {
+            AppLogger.warning(
+              'Documents refresh failed',
+              error: error,
+              stackTrace: stackTrace,
+            );
+            if (!context.mounted) return;
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text(
+                  "Couldn't refresh documents. Check your connection.",
+                ),
               ),
             );
           }
-
-          return ListView.builder(
-            padding: const EdgeInsets.all(16),
-            itemCount: items.length,
-            itemBuilder: (context, index) => _DocumentCard(item: items[index]),
-          );
         },
+        child: docsState.when(
+          loading: () => const Center(child: CircularProgressIndicator()),
+          error: (error, _) => Center(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const Icon(
+                  Icons.error_outline,
+                  size: 48,
+                  color: AppColors.error,
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  'Failed to load documents',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+                const SizedBox(height: 8),
+                TextButton(
+                  onPressed: () => ref.invalidate(documentControllerProvider),
+                  child: const Text('Retry'),
+                ),
+              ],
+            ),
+          ),
+          data: (items) {
+            if (items.isEmpty) return _emptyDocuments(context);
+
+            return ListView.builder(
+              padding: const EdgeInsets.all(16),
+              itemCount: items.length,
+              itemBuilder: (context, index) =>
+                  _DocumentCard(item: items[index]),
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  Widget _emptyDocuments(BuildContext context) {
+    // Scrollable so pull-to-refresh works when there is nothing to show yet.
+    return LayoutBuilder(
+      builder: (context, constraints) => SingleChildScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: constraints.maxHeight),
+          child: Center(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(Icons.folder_outlined, size: 64, color: context.muted),
+                const SizedBox(height: 16),
+                Text(
+                  'No documents yet',
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'Tap + to upload your first document',
+                  style: Theme.of(
+                    context,
+                  ).textTheme.bodyMedium?.copyWith(color: context.muted),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
