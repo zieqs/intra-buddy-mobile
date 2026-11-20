@@ -117,7 +117,7 @@ class LogbookView extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
-                  'ALL WEEKS',
+                  'OTHER WEEKS',
                   style: Theme.of(
                     context,
                   ).textTheme.labelLarge?.copyWith(color: context.muted),
@@ -408,7 +408,8 @@ class _StatusTag extends StatelessWidget {
 
 String _statusLabel(LogbookWeekInfo info) {
   return switch (info.state) {
-    LogbookWeekState.submitted => 'Submitted',
+    LogbookWeekState.submitted =>
+      info.submittedLate ? 'Submitted late' : 'Submitted',
     LogbookWeekState.missed => 'Overdue',
     LogbookWeekState.dueSoon => info.daysUntilDue == 0
         ? 'Due today'

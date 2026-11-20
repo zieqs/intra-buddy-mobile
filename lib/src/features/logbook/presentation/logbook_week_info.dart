@@ -12,11 +12,16 @@ class LogbookWeekInfo {
   /// Past and current weeks can be marked; future weeks cannot.
   final bool canSubmit;
 
+  /// True when the week was submitted after its due date, so a late catch-up
+  /// reads differently from an on-time submission.
+  final bool submittedLate;
+
   const LogbookWeekInfo({
     required this.week,
     required this.state,
     required this.daysUntilDue,
     required this.canSubmit,
+    this.submittedLate = false,
   });
 }
 
@@ -85,6 +90,10 @@ LogbookSummary buildLogbookSummary(List<LogbookWeek> weeks, DateTime now) {
       state: state,
       daysUntilDue: daysUntilDue,
       canSubmit: !week.isSubmitted && (isCurrent || end.isBefore(today)),
+      submittedLate:
+          week.isSubmitted &&
+          week.submittedAt != null &&
+          _dateOnly(week.submittedAt!).isAfter(end),
     );
     infos.add(info);
     if (isCurrent) currentInfo = info;

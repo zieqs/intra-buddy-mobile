@@ -106,6 +106,30 @@ void main() {
     expect(summary.missedWeeks, 4);
   });
 
+  test('flags a week submitted after its due date as late', () {
+    final weeks = [
+      _week(
+        1,
+        DateTime(2026, 9, 20),
+        submitted: true,
+        submittedAt: DateTime(2026, 9, 23, 9),
+      ),
+      _week(
+        2,
+        DateTime(2026, 9, 27),
+        submitted: true,
+        submittedAt: DateTime(2026, 9, 27, 18),
+      ),
+    ];
+
+    final summary = buildLogbookSummary(weeks, now);
+    final week1 = summary.weeks.firstWhere((w) => w.week.weekNumber == 1);
+    final week2 = summary.weeks.firstWhere((w) => w.week.weekNumber == 2);
+
+    expect(week1.submittedLate, isTrue);
+    expect(week2.submittedLate, isFalse);
+  });
+
   test('handles an empty logbook', () {
     final summary = buildLogbookSummary(const [], now);
 
