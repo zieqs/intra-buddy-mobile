@@ -64,19 +64,22 @@ class _FakeNotificationRepository implements NotificationRepository {
   }
 }
 
-AppNotification _notification(int id, String title) => AppNotification(
-  id: id,
-  title: title,
-  body: '$title body',
-  isRead: true,
-  createdAt: DateTime.now(),
-);
+AppNotification _notification(int id, String title, {bool isRead = true}) =>
+    AppNotification(
+      id: id,
+      title: title,
+      body: '$title body',
+      isRead: isRead,
+      createdAt: DateTime.now(),
+    );
 
 void main() {
   late _FakeNotificationRepository repo;
 
-  Future<void> pumpScreen(WidgetTester tester) async {
-    repo = _FakeNotificationRepository([_notification(1, 'Briefing')]);
+  Future<void> pumpScreen(WidgetTester tester, {bool isRead = true}) async {
+    repo = _FakeNotificationRepository([
+      _notification(1, 'Briefing', isRead: isRead),
+    ]);
 
     await tester.pumpWidget(
       ProviderScope(
@@ -91,6 +94,18 @@ void main() {
     );
     await tester.pumpAndSettle();
   }
+
+  testWidgets('labels an unread notification', (tester) async {
+    await pumpScreen(tester, isRead: false);
+
+    expect(find.text('New'), findsOneWidget);
+  });
+
+  testWidgets('does not label a read notification', (tester) async {
+    await pumpScreen(tester);
+
+    expect(find.text('New'), findsNothing);
+  });
 
   testWidgets('swiping a notification shows an Undo snackbar', (tester) async {
     await pumpScreen(tester);

@@ -311,6 +311,9 @@ class _NotificationCard extends ConsumerWidget {
       },
       child: Card(
         margin: const EdgeInsets.only(bottom: 4),
+        // Unread rows get a tint as well as the dot and the heavier title, so
+        // the state reads at a glance instead of hiding in a 4px difference.
+        color: notification.isRead ? null : context.primaryContainer,
         child: InkWell(
           borderRadius: BorderRadius.circular(12),
           onTap: () {
@@ -367,11 +370,25 @@ class _NotificationCard extends ConsumerWidget {
                         ),
                       ],
                       const SizedBox(height: 4),
-                      Text(
-                        timeAgo(notification.createdAt),
-                        style: Theme.of(
-                          context,
-                        ).textTheme.bodySmall?.copyWith(color: context.muted),
+                      Row(
+                        children: [
+                          Text(
+                            timeAgo(notification.createdAt),
+                            style: Theme.of(context).textTheme.bodySmall
+                                ?.copyWith(color: context.muted),
+                          ),
+                          if (!notification.isRead) ...[
+                            const SizedBox(width: 8),
+                            Text(
+                              'New',
+                              style: Theme.of(context).textTheme.bodySmall
+                                  ?.copyWith(
+                                    color: context.blue,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                            ),
+                          ],
+                        ],
                       ),
                     ],
                   ),
