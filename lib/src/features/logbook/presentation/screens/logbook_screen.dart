@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../app/theme/app_colors.dart';
 import '../../../../app/theme/tokens.dart';
 import '../../../../app/ui/ui.dart';
+import '../../../../core/providers/auth_state_provider.dart';
 import '../../../auth/presentation/providers/auth_controller.dart';
 import '../../../journey/domain/journey.dart';
 import '../../../journey/presentation/celebration_controller.dart';
@@ -26,6 +27,7 @@ class LogbookScreen extends ConsumerStatefulWidget {
 class _LogbookScreenState extends ConsumerState<LogbookScreen>
     with WidgetsBindingObserver {
   Journey? _lastJourney;
+  String? _journeyUserId;
 
   @override
   void initState() {
@@ -50,7 +52,15 @@ class _LogbookScreenState extends ConsumerState<LogbookScreen>
   Widget build(BuildContext context) {
     final logbookAsync = ref.watch(logbookControllerProvider);
     final journeyAsync = ref.watch(journeyProvider);
-    _lastJourney = journeyAsync.value ?? _lastJourney;
+    final userId = ref.watch(authUserIdProvider);
+
+    if (userId != _journeyUserId) {
+      _journeyUserId = userId;
+      _lastJourney = null;
+    }
+    if (!journeyAsync.isLoading) {
+      _lastJourney = journeyAsync.value ?? _lastJourney;
+    }
     final journey = _lastJourney;
     final auth = ref.watch(authControllerProvider);
     final userName = auth.value?.fullName ?? 'Student';
@@ -159,7 +169,9 @@ class _LogbookScreenState extends ConsumerState<LogbookScreen>
 
     if (!ok) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Could not update the logbook. Try again.')),
+        const SnackBar(
+          content: Text('Could not update the logbook. Try again.'),
+        ),
       );
       return;
     }
@@ -226,9 +238,9 @@ class _LogbookScreenState extends ConsumerState<LogbookScreen>
                   submitted
                       ? "INTRA Buddy doesn't upload your logbook. Mark this after you've submitted it through the INTRA portal."
                       : 'This will mark the week as not submitted. You can mark it again later.',
-                  style: Theme.of(sheetContext).textTheme.bodyMedium?.copyWith(
-                    color: context.muted,
-                  ),
+                  style: Theme.of(
+                    sheetContext,
+                  ).textTheme.bodyMedium?.copyWith(color: context.muted),
                 ),
                 const SizedBox(height: AppSpacing.lg),
                 PrimaryButton(

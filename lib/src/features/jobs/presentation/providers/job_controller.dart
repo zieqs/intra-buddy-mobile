@@ -21,6 +21,9 @@ final jobControllerProvider =
 class JobController extends AsyncNotifier<List<JobApplication>> {
   @override
   Future<List<JobApplication>> build() async {
+    ref.listen(authUserIdProvider, (previous, next) {
+      if (previous != next) state = const AsyncLoading();
+    });
     ref.watch(authUserIdProvider);
     final repo = ref.watch(jobRepositoryProvider);
     final result = await repo.loadApplications();
