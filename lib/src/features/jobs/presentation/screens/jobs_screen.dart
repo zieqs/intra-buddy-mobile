@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../app/theme/app_colors.dart';
 import '../../../../app/theme/tokens.dart';
 import '../../../../app/ui/ui.dart';
+import '../../../../core/utils/app_logger.dart';
 import '../../../auth/presentation/providers/auth_controller.dart';
 import '../../../journey/presentation/providers/journey_provider.dart';
 import '../../../notifications/presentation/widgets/notification_bell.dart';
@@ -74,7 +75,21 @@ class JobsScreen extends ConsumerWidget {
       onStreakTap: () => context.go('/logbook'),
       onRefresh: () async {
         ref.invalidate(jobControllerProvider);
-        await ref.read(jobControllerProvider.future);
+        try {
+          await ref.read(jobControllerProvider.future);
+        } catch (error, stackTrace) {
+          AppLogger.warning(
+            'Jobs refresh failed',
+            error: error,
+            stackTrace: stackTrace,
+          );
+          if (!context.mounted) return;
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text("Couldn't refresh. Check your connection."),
+            ),
+          );
+        }
       },
     );
   }

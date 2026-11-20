@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../../core/utils/app_logger.dart';
 import '../providers/chat_controller.dart';
 import '../widgets/chat_composer.dart';
 import '../widgets/chat_message_list.dart';
@@ -17,6 +18,8 @@ class _ChatbotScreenState extends ConsumerState<ChatbotScreen> {
   final _messageCtrl = TextEditingController();
   String? _currentSessionId;
   final _sessionsWithActivity = <String>{};
+  bool _initializing = true;
+  Object? _initError;
 
   @override
   void initState() {
@@ -31,15 +34,50 @@ class _ChatbotScreenState extends ConsumerState<ChatbotScreen> {
   }
 
   Future<void> _initSession() async {
-    final sessions = await ref.read(sessionsProvider.future);
-    if (sessions.isNotEmpty) {
-      if (mounted) setState(() => _currentSessionId = sessions.first.id);
-    } else {
+    if (mounted) {
+      setState(() {
+        _initializing = true;
+        _initError = null;
+      });
+    }
+
+    try {
+      final sessions = await ref.read(sessionsProvider.future);
+      if (!mounted) return;
+
+      if (sessions.isNotEmpty) {
+        setState(() {
+          _currentSessionId = sessions.first.id;
+          _initializing = false;
+        });
+        return;
+      }
+
       final id = await ref
           .read(sessionsProvider.notifier)
           .findOrCreateSession();
-      if (mounted) setState(() => _currentSessionId = id);
+      if (!mounted) return;
+      setState(() {
+        _currentSessionId = id;
+        _initializing = false;
+      });
+    } catch (error, stackTrace) {
+      AppLogger.warning(
+        'Could not start a chat session',
+        error: error,
+        stackTrace: stackTrace,
+      );
+      if (!mounted) return;
+      setState(() {
+        _initializing = false;
+        _initError = error;
+      });
     }
+  }
+
+  void _retrySession() {
+    ref.invalidate(sessionsProvider);
+    _initSession();
   }
 
   Future<void> _createNewSession() async {
@@ -138,7 +176,7 @@ class _ChatbotScreenState extends ConsumerState<ChatbotScreen> {
         children: [
           Expanded(
             child: _currentSessionId == null
-                ? const Center(child: CircularProgressIndicator())
+                ? _buildSessionGate()
                 : ChatMessageList(
                     sessionId: _currentSessionId!,
                     onSendChip: _sendChipMessage,
@@ -151,6 +189,51 @@ class _ChatbotScreenState extends ConsumerState<ChatbotScreen> {
             onStop: _stopProcessing,
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildSessionGate() {
+    if (_initializing) {
+      return const Center(child: CircularProgressIndicator());
+    }
+
+    if (_initError == null) {
+      return const SizedBox.shrink();
+    }
+
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.cloud_off_outlined,
+              size: 48,
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
+            const SizedBox(height: 16),
+            Text(
+              "Couldn't start a chat",
+              style: Theme.of(context).textTheme.titleMedium,
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Check your connection and try again.',
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 16),
+            TextButton(
+              onPressed: _retrySession,
+              child: const Text('Try again'),
+            ),
+          ],
+        ),
       ),
     );
   }

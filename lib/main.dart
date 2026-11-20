@@ -3,8 +3,10 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'src/core/constants/app_constants.dart';
+import 'src/core/network/timeout_client.dart';
 import 'src/core/utils/app_logger.dart';
 import 'src/app/intra_buddy_app.dart';
 import 'src/features/journey/presentation/services/celebration_audio.dart';
@@ -24,7 +26,12 @@ void main() async {
     throw StateError('Missing SUPABASE_ANON_KEY in .env');
   }
 
-  await Supabase.initialize(url: supabaseUrl, publishableKey: supabaseAnonKey);
+  await Supabase.initialize(
+    url: supabaseUrl,
+    publishableKey: supabaseAnonKey,
+    // Fail instead of hanging forever when the device has no usable network.
+    httpClient: TimeoutClient(http.Client(), const Duration(seconds: 10)),
+  );
 
   try {
     await LogbookReminderService.instance.init();
@@ -39,5 +46,13 @@ void main() async {
 
   unawaited(CelebrationAudio.instance.prepare());
 
-  runApp(const ProviderScope(child: IntraBuddyApp()));
+  runApp(
+    ProviderScope(
+      // Every screen exposes an explicit "Try again"; Riverpod's automatic
+      // retries would otherwise keep screens loading for minutes on a dead
+      // network.
+      retry: (retryCount, error) => null,
+      child: const IntraBuddyApp(),
+    ),
+  );
 }

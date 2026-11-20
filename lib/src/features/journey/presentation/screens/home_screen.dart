@@ -5,6 +5,8 @@ import 'package:go_router/go_router.dart';
 import '../../../../app/theme/app_colors.dart';
 import '../../../../app/theme/tokens.dart';
 import '../../../../app/ui/ui.dart';
+import '../../../../core/providers/auth_state_provider.dart';
+import '../../../../core/utils/app_logger.dart';
 import '../../../auth/presentation/providers/auth_controller.dart';
 import '../../../checklist/presentation/providers/checklist_controller.dart';
 import '../../../notifications/presentation/providers/notification_controller.dart';
@@ -26,13 +28,23 @@ class HomeScreen extends ConsumerStatefulWidget {
 
 class _HomeScreenState extends ConsumerState<HomeScreen> {
   Journey? _lastJourney;
+  String? _journeyUserId;
 
   @override
   Widget build(BuildContext context) {
     final journeyAsync = ref.watch(journeyProvider);
+    final userId = ref.watch(authUserIdProvider);
     final auth = ref.watch(authControllerProvider);
     final userName = auth.value?.fullName ?? 'Student';
-    _lastJourney = journeyAsync.value ?? _lastJourney;
+
+    // Never show the previous account's journey while the new one loads.
+    if (userId != _journeyUserId) {
+      _journeyUserId = userId;
+      _lastJourney = null;
+    }
+    if (!journeyAsync.isLoading) {
+      _lastJourney = journeyAsync.value ?? _lastJourney;
+    }
     final journey = _lastJourney;
 
     final topBar = BuddyTopBar(
@@ -83,7 +95,21 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       onRefresh: () async {
         ref.invalidate(journeyProvider);
         ref.invalidate(notificationControllerProvider);
-        await ref.read(journeyProvider.future);
+        try {
+          await ref.read(journeyProvider.future);
+        } catch (error, stackTrace) {
+          AppLogger.warning(
+            'Journey refresh failed',
+            error: error,
+            stackTrace: stackTrace,
+          );
+          if (!context.mounted) return;
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text("Couldn't refresh. Check your connection."),
+            ),
+          );
+        }
       },
     );
   }

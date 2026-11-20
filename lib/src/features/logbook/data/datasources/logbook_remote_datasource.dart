@@ -37,7 +37,13 @@ class LogbookRemoteDataSource {
       };
     });
 
-    await supabase.from('weekly_logbook_tracking').insert(rows);
+    await supabase
+        .from('weekly_logbook_tracking')
+        .upsert(
+          rows,
+          onConflict: 'student_id,semester_id,week_number',
+          ignoreDuplicates: true,
+        );
 
     return _weeksFor(semester.semesterId);
   }

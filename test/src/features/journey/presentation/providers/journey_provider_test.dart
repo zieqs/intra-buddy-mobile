@@ -50,8 +50,7 @@ class _FakeLogbookRepository implements LogbookRepository {
   ]);
 
   @override
-  Future<Result<List<LogbookWeek>>> loadWeeks() async =>
-      throw UnimplementedError();
+  Future<Result<List<LogbookWeek>>> loadWeeks() => loadExistingWeeks();
 
   @override
   Future<Result<LogbookWeek>> toggleSubmitted(int id, bool submitted) async =>
@@ -88,8 +87,7 @@ class _UserAwareLogbookRepository implements LogbookRepository {
   }
 
   @override
-  Future<Result<List<LogbookWeek>>> loadWeeks() async =>
-      throw UnimplementedError();
+  Future<Result<List<LogbookWeek>>> loadWeeks() => loadExistingWeeks();
 
   @override
   Future<Result<LogbookWeek>> toggleSubmitted(int id, bool submitted) async =>
