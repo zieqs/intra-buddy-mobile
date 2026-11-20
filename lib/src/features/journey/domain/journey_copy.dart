@@ -80,16 +80,23 @@ String? homeStreakText(Journey journey) {
   return 'Streak starts with Week 1 Submission';
 }
 
-String dueDateLabel(DateTime due, DateTime now) {
+String dueDateLabel(DateTime due, DateTime now, {bool completed = false}) {
   final dueDay = DateTime(due.year, due.month, due.day);
   final today = DateTime(now.year, now.month, now.day);
   final days = dueDay.difference(today).inDays;
 
+  // A completed milestone is history: "Overdue" next to a Done state reads
+  // like an outstanding problem, so state the date it was due instead.
+  if (completed) return 'Was due ${_shortDate(due)}';
   if (days < 0) return 'Overdue';
   if (days == 0) return 'Due today';
   if (days == 1) return 'Due tomorrow';
 
   const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  return 'Due ${weekdays[due.weekday - 1]} ${_shortDate(due)}';
+}
+
+String _shortDate(DateTime date) {
   const months = [
     'Jan',
     'Feb',
@@ -104,7 +111,7 @@ String dueDateLabel(DateTime due, DateTime now) {
     'Nov',
     'Dec',
   ];
-  return 'Due ${weekdays[due.weekday - 1]} ${due.day} ${months[due.month - 1]}';
+  return '${date.day} ${months[date.month - 1]}';
 }
 
 String nodeStatusLabel(JourneyNode node, DateTime now) {

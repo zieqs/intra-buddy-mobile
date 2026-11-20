@@ -48,7 +48,11 @@ Future<MilestoneAction?> showMilestoneSheet(
               if (node.dueDate != null) ...[
                 const SizedBox(height: 2),
                 Text(
-                  dueDateLabel(node.dueDate!, reference),
+                  dueDateLabel(
+                    node.dueDate!,
+                    reference,
+                    completed: node.isCompleted,
+                  ),
                   style: Theme.of(sheetContext).textTheme.bodySmall?.copyWith(
                     color: sheetContext.muted,
                   ),
