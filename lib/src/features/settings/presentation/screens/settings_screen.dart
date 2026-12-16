@@ -6,6 +6,7 @@ import '../../../../app/ui/saving_overlay.dart';
 import '../../../auth/presentation/providers/auth_controller.dart';
 import '../../../journey/presentation/celebration_sound_settings.dart';
 import '../../../logbook/presentation/services/logbook_reminder_service.dart';
+import '../providers/app_version_provider.dart';
 
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
@@ -13,6 +14,7 @@ class SettingsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final soundState = ref.watch(celebrationSoundEnabledProvider);
+    final appVersion = ref.watch(appVersionProvider);
 
     return Scaffold(
       appBar: AppBar(title: const Text('Settings')),
@@ -29,7 +31,7 @@ class SettingsScreen extends ConsumerWidget {
                   ),
                   title: const Text('App Version'),
                   trailing: Text(
-                    '1.0.0+1',
+                    appVersion.value ?? '',
                     style: TextStyle(color: context.muted),
                   ),
                 ),
