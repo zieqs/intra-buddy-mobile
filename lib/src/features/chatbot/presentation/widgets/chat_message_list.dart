@@ -34,6 +34,27 @@ class _ChatMessageListState extends ConsumerState<ChatMessageList> {
   void initState() {
     super.initState();
     _scrollController.addListener(_onScroll);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final state = ref.read(chatControllerProvider);
+      if (state.phase == ChatProcessingPhase.streaming &&
+          state.sessionId == widget.sessionId &&
+          state.fullContent != null &&
+          _streamTimer == null) {
+        _startStreaming(state.fullContent!);
+      }
+    });
+  }
+
+  @override
+  void didUpdateWidget(covariant ChatMessageList oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.sessionId != widget.sessionId) {
+      _streamTimer?.cancel();
+      _streamTimer = null;
+      _streamDisplayCount = 0;
+      _streamedFullContent = '';
+    }
   }
 
   @override
@@ -74,6 +95,8 @@ class _ChatMessageListState extends ConsumerState<ChatMessageList> {
   }
 
   void _startStreaming(String fullContent) {
+    _streamTimer?.cancel();
+    _streamTimer = null;
     _streamDisplayCount = 0;
     _streamedFullContent = fullContent;
     final interval = Duration(milliseconds: (1000 / 80).round().clamp(10, 200));
@@ -82,15 +105,19 @@ class _ChatMessageListState extends ConsumerState<ChatMessageList> {
         _streamTimer?.cancel();
         return;
       }
+      var complete = false;
       setState(() {
         _streamDisplayCount += 2;
         if (_streamDisplayCount >= _streamedFullContent.length) {
           _streamDisplayCount = _streamedFullContent.length;
           _streamTimer?.cancel();
           _streamTimer = null;
-          ref.read(chatControllerProvider.notifier).completeStreaming();
+          complete = true;
         }
       });
+      if (complete) {
+        ref.read(chatControllerProvider.notifier).completeStreaming();
+      }
       _scrollToBottom();
     });
   }
@@ -98,8 +125,13 @@ class _ChatMessageListState extends ConsumerState<ChatMessageList> {
   @override
   Widget build(BuildContext context) {
     ref.listen(chatControllerProvider, (prev, next) {
+      if (next.phase != ChatProcessingPhase.streaming) {
+        _streamTimer?.cancel();
+        _streamTimer = null;
+      }
       if (prev?.phase != ChatProcessingPhase.streaming &&
           next.phase == ChatProcessingPhase.streaming &&
+          next.sessionId == widget.sessionId &&
           next.fullContent != null) {
         _startStreaming(next.fullContent!);
       }

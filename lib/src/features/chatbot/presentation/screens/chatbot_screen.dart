@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/utils/app_logger.dart';
+import '../../domain/entities/chat_session.dart';
 import '../providers/chat_controller.dart';
 import '../widgets/chat_composer.dart';
 import '../widgets/chat_message_list.dart';
@@ -46,6 +47,9 @@ class _ChatbotScreenState extends ConsumerState<ChatbotScreen> {
       if (!mounted) return;
 
       if (sessions.isNotEmpty) {
+        // Sessions from history already have their own lifecycle; New Chat is
+        // allowed from them without sending a message first in this app run.
+        _sessionsWithActivity.addAll(sessions.map((s) => s.id));
         setState(() {
           _currentSessionId = sessions.first.id;
           _initializing = false;
@@ -81,8 +85,6 @@ class _ChatbotScreenState extends ConsumerState<ChatbotScreen> {
   }
 
   Future<void> _createNewSession() async {
-    ref.read(chatControllerProvider.notifier).cancel();
-
     if (_currentSessionId != null &&
         !_sessionsWithActivity.contains(_currentSessionId)) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -93,6 +95,11 @@ class _ChatbotScreenState extends ConsumerState<ChatbotScreen> {
       return;
     }
 
+    ref.read(chatControllerProvider.notifier).cancel();
+    await _createSession();
+  }
+
+  Future<void> _createSession() async {
     try {
       final id = await ref.read(sessionsProvider.notifier).createNewSession();
       if (mounted) setState(() => _currentSessionId = id);
@@ -113,13 +120,31 @@ class _ChatbotScreenState extends ConsumerState<ChatbotScreen> {
 
   Future<void> _deleteSession(String sessionId) async {
     ref.read(chatControllerProvider.notifier).cancel();
-    await ref.read(sessionsProvider.notifier).deleteSession(sessionId);
-    if (mounted && _currentSessionId == sessionId) {
-      final remaining = await ref.read(sessionsProvider.future);
+    final deleted = await ref
+        .read(sessionsProvider.notifier)
+        .deleteSession(sessionId);
+    if (!mounted) return;
+    if (!deleted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text("Couldn't delete the chat session. Please try again."),
+        ),
+      );
+      return;
+    }
+    if (_currentSessionId == sessionId) {
+      List<ChatSession> remaining;
+      try {
+        remaining = await ref.read(sessionsProvider.future);
+      } catch (_) {
+        remaining = const [];
+      }
+      if (!mounted) return;
       if (remaining.isNotEmpty) {
         setState(() => _currentSessionId = remaining.first.id);
       } else {
-        await _createNewSession();
+        setState(() => _currentSessionId = null);
+        await _createSession();
       }
     }
   }
@@ -148,6 +173,15 @@ class _ChatbotScreenState extends ConsumerState<ChatbotScreen> {
   @override
   Widget build(BuildContext context) {
     final procState = ref.watch(chatControllerProvider);
+
+    ref.listen(chatControllerProvider, (previous, next) {
+      final error = next.errorMessage;
+      if (error != null && error != previous?.errorMessage) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(error)));
+      }
+    });
 
     return Scaffold(
       key: _scaffoldKey,
