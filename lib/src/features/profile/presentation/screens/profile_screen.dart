@@ -32,7 +32,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
 
   void _toggleEdit() {
     final profile = ref.read(profileControllerProvider).value;
-    if (profile != null && !_isEditing) {
+    if (profile == null) return;
+    if (!_isEditing) {
       _nameCtrl.text = profile.fullName;
       _phoneCtrl.text = profile.phoneNumber ?? '';
     }
@@ -86,7 +87,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 ? null
                 : _isEditing
                 ? () => setState(() => _isEditing = false)
-                : _toggleEdit,
+                : (profileState.hasValue ? _toggleEdit : null),
           ),
           if (_isEditing)
             IconButton(
@@ -305,12 +306,21 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   }
 
   String _initials(String name) {
-    final parts = name.trim().split(RegExp(r'\s+'));
+    final parts = name
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((part) => part.isNotEmpty)
+        .toList();
+    if (parts.isEmpty) return '?';
+
+    String firstCharacter(String value) =>
+        String.fromCharCode(value.runes.first);
+
     if (parts.length >= 2) {
-      return '${parts.first[0]}${parts.last[0]}'.toUpperCase();
+      return '${firstCharacter(parts.first)}${firstCharacter(parts.last)}'
+          .toUpperCase();
     }
-    if (parts.isNotEmpty) return parts.first[0].toUpperCase();
-    return '?';
+    return firstCharacter(parts.first).toUpperCase();
   }
 }
 

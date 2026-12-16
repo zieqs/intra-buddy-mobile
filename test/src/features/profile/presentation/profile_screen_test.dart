@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dartz/dartz.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -14,15 +16,25 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:intra_buddy_mobile_v2/src/core/providers/auth_state_provider.dart';
 
 class _FakeProfileRepository implements ProfileRepository {
+  _FakeProfileRepository({this.profile, this.loadGate});
+
+  final StudentProfile? profile;
+  final Completer<void>? loadGate;
+
   @override
-  Future<Result<StudentProfile>> loadProfile() async => const Right(
-    StudentProfile(
-      id: 'u1',
-      email: 'student@s.unikl.edu.my',
-      fullName: 'Aisyah Abdullah',
-      studentId: 'B032310001',
-    ),
-  );
+  Future<Result<StudentProfile>> loadProfile() async {
+    final gate = loadGate;
+    if (gate != null) await gate.future;
+    return Right(
+      profile ??
+          const StudentProfile(
+            id: 'u1',
+            email: 'student@s.unikl.edu.my',
+            fullName: 'Aisyah Abdullah',
+            studentId: 'B032310001',
+          ),
+    );
+  }
 
   @override
   Future<Result<StudentProfile>> updateProfile({
@@ -61,6 +73,8 @@ Future<void> _pumpProfile(
   WidgetTester tester,
   GoRouter router, {
   Future<Enrollment?> Function()? loadEnrollment,
+  ProfileRepository? repository,
+  bool settle = true,
 }) async {
   await tester.binding.setSurfaceSize(const Size(800, 1400));
   addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -69,7 +83,9 @@ Future<void> _pumpProfile(
       retry: (retryCount, error) => null,
       overrides: [
         authUserIdProvider.overrideWithValue('student-1'),
-        profileRepositoryProvider.overrideWithValue(_FakeProfileRepository()),
+        profileRepositoryProvider.overrideWithValue(
+          repository ?? _FakeProfileRepository(),
+        ),
         currentEnrollmentProvider.overrideWith(
           (ref) async => loadEnrollment == null
               ? Enrollment(
@@ -85,7 +101,7 @@ Future<void> _pumpProfile(
       child: MaterialApp.router(routerConfig: router),
     ),
   );
-  await tester.pumpAndSettle();
+  if (settle) await tester.pumpAndSettle();
 }
 
 void main() {
@@ -179,5 +195,52 @@ void main() {
 
     expect(find.byTooltip('Cancel editing'), findsOneWidget);
     expect(find.byTooltip('Save profile'), findsOneWidget);
+  });
+
+  testWidgets('shows a placeholder when the full name is blank', (
+    tester,
+  ) async {
+    final router = _router();
+    addTearDown(router.dispose);
+    await _pumpProfile(
+      tester,
+      router,
+      repository: _FakeProfileRepository(
+        profile: const StudentProfile(
+          id: 'u1',
+          email: 'student@s.unikl.edu.my',
+          fullName: '   ',
+        ),
+      ),
+    );
+
+    expect(find.text('Profile'), findsOneWidget);
+    expect(find.text('?'), findsOneWidget);
+  });
+
+  testWidgets('disables editing while the profile is still loading', (
+    tester,
+  ) async {
+    final router = _router();
+    addTearDown(router.dispose);
+    final gate = Completer<void>();
+    addTearDown(() {
+      if (!gate.isCompleted) gate.complete();
+    });
+    await _pumpProfile(
+      tester,
+      router,
+      repository: _FakeProfileRepository(loadGate: gate),
+      settle: false,
+    );
+    await tester.pump();
+
+    final editButton = tester.widget<IconButton>(
+      find.widgetWithIcon(IconButton, Icons.edit),
+    );
+    expect(editButton.onPressed, isNull);
+
+    gate.complete();
+    await tester.pumpAndSettle();
   });
 }
