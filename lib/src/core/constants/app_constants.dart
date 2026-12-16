@@ -8,5 +8,5 @@ class AppConstants {
   static const int uploadMaxBytes = 5 * 1024 * 1024;
   static const String studentEmailDomain = '@s.unikl.edu.my';
   static const int studentIdLength = 11;
-  static const int minPasswordLength = 6;
+  static const int minPasswordLength = 8;
 }

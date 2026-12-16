@@ -1,0 +1,28 @@
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  late String plist;
+
+  setUpAll(() {
+    plist = File('ios/Runner/Info.plist').readAsStringSync();
+  });
+
+  test('declares photo library and camera usage descriptions', () {
+    expect(plist, contains('<key>NSPhotoLibraryUsageDescription</key>'));
+    expect(plist, contains('<key>NSCameraUsageDescription</key>'));
+  });
+
+  test('locks iPhone orientation to portrait', () {
+    final start = plist.indexOf('<key>UISupportedInterfaceOrientations</key>');
+    final end = plist.indexOf(
+      '<key>UISupportedInterfaceOrientations~ipad</key>',
+    );
+    expect(start, greaterThan(-1));
+    expect(end, greaterThan(start));
+    final iphone = plist.substring(start, end);
+    expect(iphone, contains('UIInterfaceOrientationPortrait'));
+    expect(iphone, isNot(contains('Landscape')));
+  });
+}
