@@ -361,7 +361,7 @@ The bottom bar is the custom `BuddyDock`: four tabs (Journey, Logbook, Jobs, Bud
   - Chaptered trail of `TrailChapter` / `TrailNode` cards; tapping a milestone opens the sheet, tapping a week opens Logbook
   - `CelebrationOverlay` with an optional chime and haptic when a node is completed (sound preference lives in Settings)
 - **Side effects:** each journey load re-syncs the local logbook reminders
-- **Auto-refresh:** watches `dashboardRefreshProvider`, which feature controllers bump after mutations
+- **Auto-refresh:** watches `dashboardRefreshProvider`, which feature controllers bump after mutations. On account changes, loading/error states never reuse Riverpod's retained previous value (the previous account's journey); reminder sync is skipped if its load finishes after an account change/sign-out
 - **States:** loading, error with retry, empty ("Your journey starts here"), data with pull-to-refresh
 
 ### 10.2 Checklist
@@ -395,7 +395,8 @@ The bottom bar is the custom `BuddyDock`: four tabs (Journey, Logbook, Jobs, Bud
   - `messagesProvider(sessionId)` — `FutureProvider.family<List<ChatMessage>, String>`
   - `chatControllerProvider` — `NotifierProvider<ChatController, ChatProcessingState>` with `idle → thinking → streaming` phases
 - **Tables:** `chat_sessions`, `chat_messages`, `faqs`
-- **Sending:** the user message is written first, the FAQ lookup runs, then the answer streams in after a short "thinking" pause and is persisted when streaming completes. `stopStreaming()` finishes an in-flight answer; a second send is ignored while one is processing.
+- **Sending:** the controller enters `thinking` before the user write so overlapping sends are ignored; failed user/assistant writes surface a SnackBar instead of silently losing messages; the FAQ lookup runs, the answer streams in after a short "thinking" pause, and is persisted with `matched_faq_id` when streaming completes. `stopStreaming()` finishes an in-flight answer; completion is non-reentrant so double-taps cannot save duplicates. The session list refreshes after creating a session or sending a message so new sessions and titles appear in the history drawer.
+- **Streaming UI:** the message list owns one streaming timer, cancels it on idle/session changes, and resumes streaming if mounted while the controller is already `streaming`.
 - **FAQ matching:** `matchFaq` in `domain/match_faq.dart` (pure, typed with `FaqEntry`):
   - +10 if the message contains the FAQ question
   - +5 per keyword found as a whole word (common suffixes allowed, so "reminders" hits "reminder")
@@ -434,6 +435,7 @@ The bottom bar is the custom `BuddyDock`: four tabs (Journey, Logbook, Jobs, Bud
 - **Archive read:** app-bar overflow action archives every read notification in one call (unread items are kept), with a confirmation dialog and a count in the SnackBar. Rows are retained with `archived_at` for the INTRA office; nothing is hard-deleted by students.
 - **Archived list:** the app-bar archive action opens `ArchivedNotificationsScreen`, which reloads every time it opens so results of "Archive read" or a swipe show immediately. Each row has a **Restore** action that clears `archived_at` and refreshes the inbox and badge; a failed restore keeps the row and reports it. The empty state explains that archived notifications are kept for reference.
 - **Coordinator access:** coordinators can select broadcast copies (including read/archived state) for delivery records; personal notifications remain private to their recipient.
+- **Account isolation / timezone:** unread badge reports 0 while the inbox is loading/error (never the previous account's retained list); grouping and date labels use local time; archived/read timestamps are written in UTC.
 - **States:** loading, error, empty ("You're all caught up!"), grouped list
 
 ### 10.7 Logbook
@@ -441,6 +443,7 @@ The bottom bar is the custom `BuddyDock`: four tabs (Journey, Logbook, Jobs, Bud
 - **Screen:** `LogbookScreen` (ConsumerStatefulWidget, refreshes on resume)
 - **Provider:** `logbookControllerProvider` — `AsyncNotifier<List<LogbookWeek>>`
 - **Table:** `weekly_logbook_tracking`
+- **Timestamps:** `submitted_at`, `completed_at`, `archived_at`, and chat `updated_at` are written as UTC ISO strings; late checks and displayed dates convert parsed timestamps with `toLocal()`.
 - **UI:** Header card with `Week N of 14`, submitted count and progress, and an **OTHER WEEKS** list for everything outside the pinned current week. Week cards are date-aware via `buildLogbookSummary`:
   - **submitted** (blue, undo action); a week submitted after its due date reads **Submitted late**
   - **current** (blue, "This week")
@@ -457,7 +460,7 @@ The bottom bar is the custom `BuddyDock`: four tabs (Journey, Logbook, Jobs, Bud
 - **Providers:** `profileControllerProvider` — `AsyncNotifier<StudentProfile>`; `currentEnrollmentProvider` — `FutureProvider<Enrollment?>`
 - **Table:** `users` (plus `semesters` / `student_semesters` via enrollment)
 - **UI:** Initials avatar, grouped personal details (or the inline edit form), read-only **INTRA Session** card (name, date range, coordinator contact/retry actions), then the **My documents** and **Settings** links
-- **Actions:** Edit, Save, Cancel — all inline with no separate navigation
+- **Actions:** Edit, Save, Cancel — all inline with no separate navigation; editing is disabled until the profile has loaded, and a blank full name renders a `?` avatar instead of crashing
 - **States:** loading, error, data with read-only fields or edit form; session card has its own loading/error/empty/data states
 
 ### 10.9 Settings
