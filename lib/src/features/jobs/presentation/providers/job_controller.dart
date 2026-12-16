@@ -25,6 +25,7 @@ class JobController extends AsyncNotifier<List<JobApplication>> {
       if (previous != next) state = const AsyncLoading();
     });
     ref.watch(authUserIdProvider);
+    if (ref.read(authUserIdProvider) == null) return const [];
     final repo = ref.watch(jobRepositoryProvider);
     final result = await repo.loadApplications();
     return result.fold((failure) => throw failure, (items) => items);

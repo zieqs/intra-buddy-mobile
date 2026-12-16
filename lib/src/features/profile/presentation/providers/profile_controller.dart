@@ -20,7 +20,9 @@ final profileControllerProvider =
 class ProfileController extends AsyncNotifier<StudentProfile> {
   @override
   Future<StudentProfile> build() async {
-    ref.watch(authUserIdProvider);
+    if (ref.watch(authUserIdProvider) == null) {
+      return const StudentProfile(id: '', email: '', fullName: '');
+    }
     final repo = ref.watch(profileRepositoryProvider);
     final result = await repo.loadProfile();
     return result.fold((failure) => throw failure, (profile) => profile);

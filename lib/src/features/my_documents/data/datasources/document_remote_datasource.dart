@@ -33,7 +33,7 @@ class DocumentRemoteDataSource {
     }
 
     final ext = documentFileExtension(filePath);
-    final timestamp = DateTime.now().millisecondsSinceEpoch;
+    final timestamp = DateTime.now().microsecondsSinceEpoch;
     final storagePath = documentStoragePath(
       userId: _userId,
       filePath: filePath,
@@ -45,22 +45,30 @@ class DocumentRemoteDataSource {
         .upload(
           storagePath,
           file,
-          fileOptions: const FileOptions(upsert: true),
+          fileOptions: const FileOptions(upsert: false),
         );
 
-    final response = await supabase
-        .from('digital_wallet_items')
-        .insert({
-          'student_id': _userId,
-          'item_name': itemName,
-          'file_path': storagePath,
-          'file_type': ext,
-          'notes': notes,
-        })
-        .select()
-        .single();
-
-    return response;
+    try {
+      return await supabase
+          .from('digital_wallet_items')
+          .insert({
+            'student_id': _userId,
+            'item_name': itemName,
+            'file_path': storagePath,
+            'file_type': ext,
+            'notes': notes,
+          })
+          .select()
+          .single();
+    } catch (_) {
+      // Do not leave an orphaned object if the database row fails to insert.
+      try {
+        await supabase.storage.from('student-documents').remove([storagePath]);
+      } catch (_) {
+        // Best effort cleanup; preserve the original insert failure.
+      }
+      rethrow;
+    }
   }
 
   Future<Uint8List> downloadDocument(String storagePath) async {
@@ -78,12 +86,22 @@ class DocumentRemoteDataSource {
 
   Future<void> deleteDocument(int id, String storagePath) async {
     _requireOwnedStoragePath(storagePath);
-    await supabase.storage.from('student-documents').remove([storagePath]);
-    await supabase
+    final deleted = await supabase
         .from('digital_wallet_items')
         .delete()
         .eq('id', id)
-        .eq('student_id', _userId);
+        .eq('student_id', _userId)
+        .select('id');
+    if (deleted.isEmpty) {
+      throw Exception('Document not found for the signed-in student');
+    }
+
+    try {
+      await supabase.storage.from('student-documents').remove([storagePath]);
+    } catch (_) {
+      // The row is already gone; a leftover storage object is less harmful
+      // than reporting a failed delete for a document the user cannot see.
+    }
   }
 
   void _requireOwnedStoragePath(String storagePath) {

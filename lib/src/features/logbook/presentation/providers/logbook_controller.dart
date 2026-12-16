@@ -25,7 +25,7 @@ final logbookControllerProvider =
 class LogbookController extends AsyncNotifier<List<LogbookWeek>> {
   @override
   Future<List<LogbookWeek>> build() async {
-    ref.watch(authUserIdProvider);
+    if (ref.watch(authUserIdProvider) == null) return const [];
     final repo = ref.watch(logbookRepositoryProvider);
     final result = await repo.loadWeeks();
     return result.fold((failure) => throw failure, (weeks) => weeks);

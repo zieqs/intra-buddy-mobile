@@ -380,7 +380,7 @@ void main() {
         overrides: [
           authUserIdProvider.overrideWith((ref) {
             final auth = ref.watch(authStateProvider);
-            return auth.hasValue ? auth.value?.session?.user.id : 'student-1';
+            return auth.hasValue ? 'student-2' : 'student-1';
           }),
           notificationRepositoryProvider.overrideWithValue(repo),
           notificationRealtimeProvider.overrideWithValue(realtime),

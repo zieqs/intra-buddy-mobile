@@ -81,6 +81,7 @@ Future<_FakeLogbookRepository> _pumpLogbook(
     ProviderScope(
       overrides: [
         authServiceProvider.overrideWithValue(auth),
+        authUserIdProvider.overrideWithValue('student-1'),
         logbookRepositoryProvider.overrideWithValue(repository),
         unreadNotificationCountProvider.overrideWithValue(0),
         journeyProvider.overrideWith(

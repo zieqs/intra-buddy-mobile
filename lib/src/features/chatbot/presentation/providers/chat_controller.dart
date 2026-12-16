@@ -24,7 +24,7 @@ final messagesProvider = FutureProvider.family<List<ChatMessage>, String>((
   ref,
   sessionId,
 ) async {
-  ref.watch(authUserIdProvider);
+  if (ref.watch(authUserIdProvider) == null) return const [];
   final repo = ref.watch(chatRepositoryProvider);
   final result = await repo.loadMessages(sessionId);
   return result.fold((failure) => throw failure, (messages) => messages);
@@ -33,7 +33,7 @@ final messagesProvider = FutureProvider.family<List<ChatMessage>, String>((
 class SessionsNotifier extends AsyncNotifier<List<ChatSession>> {
   @override
   Future<List<ChatSession>> build() async {
-    ref.watch(authUserIdProvider);
+    if (ref.watch(authUserIdProvider) == null) return const [];
     final repo = ref.watch(chatRepositoryProvider);
     final result = await repo.loadSessions();
     return result.fold((failure) => throw failure, (sessions) => sessions);

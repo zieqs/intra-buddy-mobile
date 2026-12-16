@@ -46,7 +46,7 @@ class NotificationController extends AsyncNotifier<List<AppNotification>> {
   Future<List<AppNotification>> build() async {
     // Reload whenever the account changes so one user's inbox (and badge)
     // can never leak into another user's session.
-    ref.watch(authUserIdProvider);
+    if (ref.watch(authUserIdProvider) == null) return const [];
 
     // Live updates: new broadcasts, reads from another device, deletions.
     await ref
@@ -178,7 +178,7 @@ class ArchivedNotificationsController
     extends AsyncNotifier<List<AppNotification>> {
   @override
   Future<List<AppNotification>> build() async {
-    ref.watch(authUserIdProvider);
+    if (ref.watch(authUserIdProvider) == null) return const [];
 
     final result = await ref
         .watch(notificationRepositoryProvider)
