@@ -32,8 +32,17 @@ class AuthController extends AsyncNotifier<User?> {
   static String mapAuthError(String raw) {
     final message = raw.toLowerCase();
 
-    if (message.contains('already registered')) {
-      return 'An account with this email already exists. Try signing in.';
+    if (message.contains('already registered') ||
+        message.contains('already been registered')) {
+      // Keep the response generic so signup cannot be used to enumerate accounts.
+      return "We couldn't complete sign up. Try signing in instead, or contact your coordinator if the problem persists.";
+    }
+    if (message.contains('known to be weak') ||
+        message.contains('weak password') ||
+        message.contains('pwned') ||
+        message.contains('password should be at least') ||
+        message.contains('password should contain')) {
+      return 'This password is too weak or has appeared in a data breach. Choose a stronger password.';
     }
     if (message.contains('invalid login credentials') ||
         message.contains('invalid_grant')) {
@@ -44,6 +53,13 @@ class AuthController extends AsyncNotifier<User?> {
     }
     if (message.contains('validate email')) {
       return 'Please enter a valid @s.unikl.edu.my email';
+    }
+    if (message.contains('signups not allowed') ||
+        message.contains('signup is disabled')) {
+      return 'Registration is currently unavailable. Please contact your coordinator.';
+    }
+    if (message.contains('captcha')) {
+      return "We couldn't verify you're human. Please try again.";
     }
     if (message.contains('only request this after') ||
         message.contains('rate limit') ||

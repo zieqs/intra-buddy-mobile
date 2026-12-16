@@ -30,11 +30,46 @@ class _FakeScheduler implements LogbookReminderScheduler {
 
 void main() {
   group('mapAuthError', () {
-    test('maps "User already registered" to friendly message', () {
-      final result = AuthController.mapAuthError('User already registered');
+    test(
+      'maps "User already registered" without confirming the account exists',
+      () {
+        final result = AuthController.mapAuthError('User already registered');
+        expect(
+          result,
+          "We couldn't complete sign up. Try signing in instead, or contact your coordinator if the problem persists.",
+        );
+        expect(result.toLowerCase(), isNot(contains('already exists')));
+      },
+    );
+
+    test('maps leaked/weak password rejection to a specific message', () {
+      for (final raw in [
+        'Password is known to be weak and easy to guess, please pick a stronger password.',
+        'Weak password: pwned',
+        'Password should be at least 8 characters',
+        'Password should contain at least one character of each: abcdefghijklmnopqrstuvwxyz, ABCDEFGHIJKLMNOPQRSTUVWXYZ, 0123456789.',
+      ]) {
+        expect(
+          AuthController.mapAuthError(raw),
+          'This password is too weak or has appeared in a data breach. Choose a stronger password.',
+          reason: raw,
+        );
+      }
+    });
+
+    test('maps disabled signups to a specific message', () {
       expect(
-        result,
-        'An account with this email already exists. Try signing in.',
+        AuthController.mapAuthError('Signups not allowed for this instance'),
+        'Registration is currently unavailable. Please contact your coordinator.',
+      );
+    });
+
+    test('maps a captcha rejection to a specific message', () {
+      expect(
+        AuthController.mapAuthError(
+          'captcha protection: request disallowed (no captcha token)',
+        ),
+        "We couldn't verify you're human. Please try again.",
       );
     });
 
