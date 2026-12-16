@@ -23,7 +23,7 @@ Future<MilestoneAction?> showMilestoneSheet(
       final locked = node.state == JourneyNodeState.locked;
 
       return SafeArea(
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(
             AppSpacing.xl,
             AppSpacing.xl,

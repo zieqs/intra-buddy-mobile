@@ -4,15 +4,20 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:intra_buddy_mobile_v2/src/core/errors/failures.dart';
 import 'package:intra_buddy_mobile_v2/src/core/providers/auth_state_provider.dart';
 import 'package:intra_buddy_mobile_v2/src/core/services/auth_service.dart';
+import 'package:intra_buddy_mobile_v2/src/features/auth/domain/entities/user.dart'
+    as app;
 import 'package:intra_buddy_mobile_v2/src/features/auth/domain/repositories/auth_repository.dart';
 import 'package:intra_buddy_mobile_v2/src/features/auth/presentation/providers/auth_controller.dart';
 import 'package:intra_buddy_mobile_v2/src/features/logbook/presentation/logbook_reminder_planner.dart';
 import 'package:intra_buddy_mobile_v2/src/features/logbook/presentation/logbook_reminder_sync.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' as supabase;
 
 class _MockAuthService extends Mock implements AuthService {}
 
 class _MockAuthRepository extends Mock implements AuthRepository {}
+
+class _MockSupabaseUser extends Mock implements supabase.User {}
 
 class _FakeScheduler implements LogbookReminderScheduler {
   List<ReminderWeek>? weeks;
@@ -144,5 +149,35 @@ void main() {
 
     expect(signedOut, isFalse);
     expect(scheduler.weeks, isNotEmpty);
+  });
+
+  test('setDisplayName updates the cached header user', () async {
+    final auth = _MockAuthService();
+    final supabaseUser = _MockSupabaseUser();
+    when(() => supabaseUser.id).thenReturn('student-1');
+    when(() => auth.currentUser).thenReturn(supabaseUser);
+    final repo = _MockAuthRepository();
+    when(() => repo.getCurrentUser()).thenReturn(
+      const Right(
+        app.User(
+          id: 'student-1',
+          email: 'student@s.unikl.edu.my',
+          fullName: 'Old Name',
+        ),
+      ),
+    );
+
+    final container = ProviderContainer(
+      overrides: [
+        authServiceProvider.overrideWithValue(auth),
+        authRepositoryProvider.overrideWithValue(repo),
+      ],
+    );
+    addTearDown(container.dispose);
+    await container.read(authControllerProvider.future);
+
+    container.read(authControllerProvider.notifier).setDisplayName('New Name');
+
+    expect(container.read(authControllerProvider).value?.fullName, 'New Name');
   });
 }

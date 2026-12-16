@@ -9,11 +9,18 @@ import '../journey_fixtures.dart';
 Future<void> _open(
   WidgetTester tester,
   JourneyNode node,
-  void Function(MilestoneAction?) capture,
-) async {
+  void Function(MilestoneAction?) capture, {
+  double textScale = 1,
+}) async {
   await tester.pumpWidget(
     MaterialApp(
       theme: AppTheme.light,
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(
+          context,
+        ).copyWith(textScaler: TextScaler.linear(textScale)),
+        child: child!,
+      ),
       home: Scaffold(
         body: Builder(
           builder: (context) => ElevatedButton(
@@ -86,5 +93,27 @@ void main() {
 
     expect(find.textContaining('opens later'), findsOneWidget);
     expect(find.text('Mark done'), findsNothing);
+  });
+
+  testWidgets('scrolls at large text with a long description', (tester) async {
+    await _open(
+      tester,
+      JourneyNode(
+        id: 'milestone-long',
+        kind: JourneyNodeKind.milestone,
+        title: 'Mid-term report',
+        chapter: JourneyChapterKind.before,
+        state: JourneyNodeState.open,
+        description: List.filled(
+          12,
+          'Submit the signed form and supporting documents to your coordinator.',
+        ).join(' '),
+      ),
+      (_) {},
+      textScale: 3,
+    );
+
+    expect(tester.takeException(), isNull);
+    expect(find.text('Mid-term report'), findsOneWidget);
   });
 }

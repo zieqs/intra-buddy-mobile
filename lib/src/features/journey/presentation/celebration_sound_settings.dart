@@ -17,9 +17,20 @@ class CelebrationSoundSetting extends AsyncNotifier<bool> {
     return prefs.getBool(celebrationSoundKey) ?? true;
   }
 
-  Future<void> setEnabled(bool enabled) async {
+  Future<bool> setEnabled(bool enabled) async {
+    final previous = state.value ?? true;
     state = AsyncData(enabled);
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool(celebrationSoundKey, enabled);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final saved = await prefs.setBool(celebrationSoundKey, enabled);
+      if (!saved) {
+        state = AsyncData(previous);
+        return false;
+      }
+      return true;
+    } catch (_) {
+      state = AsyncData(previous);
+      return false;
+    }
   }
 }

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -6,9 +8,62 @@ import 'package:intra_buddy_mobile_v2/src/features/journey/presentation/celebrat
 import 'package:intra_buddy_mobile_v2/src/features/settings/presentation/screens/settings_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+class _LoadingSoundSetting extends CelebrationSoundSetting {
+  @override
+  Future<bool> build() => Completer<bool>().future;
+}
+
+class _FailingSoundSetting extends CelebrationSoundSetting {
+  @override
+  Future<bool> build() async => true;
+
+  @override
+  Future<bool> setEnabled(bool enabled) async => false;
+}
+
 void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({});
+  });
+
+  testWidgets('does not show sounds as enabled while loading', (tester) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          celebrationSoundEnabledProvider.overrideWith(
+            _LoadingSoundSetting.new,
+          ),
+        ],
+        child: MaterialApp(theme: AppTheme.light, home: const SettingsScreen()),
+      ),
+    );
+    await tester.pump();
+
+    final toggle = tester.widget<SwitchListTile>(find.byType(SwitchListTile));
+    expect(toggle.value, isFalse);
+    expect(toggle.onChanged, isNull);
+  });
+
+  testWidgets('reports a failed sound preference save', (tester) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          celebrationSoundEnabledProvider.overrideWith(
+            _FailingSoundSetting.new,
+          ),
+        ],
+        child: MaterialApp(theme: AppTheme.light, home: const SettingsScreen()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byType(SwitchListTile));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text("Couldn't save the sound setting. Try again."),
+      findsOneWidget,
+    );
   });
 
   testWidgets('toggles celebration sounds from settings', (tester) async {

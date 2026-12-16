@@ -20,6 +20,7 @@ class MyDocumentsScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('My Documents')),
       floatingActionButton: FloatingActionButton(
+        tooltip: 'Upload document',
         onPressed: () => _showUploadOptions(context, ref),
         backgroundColor: AppColors.secondary,
         child: const Icon(Icons.add, color: Colors.white),

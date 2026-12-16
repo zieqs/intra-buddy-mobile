@@ -300,24 +300,30 @@ class _EmptyState extends StatelessWidget {
             ..._examples.map(
               (example) => Padding(
                 padding: const EdgeInsets.only(bottom: 8),
-                child: GestureDetector(
-                  onTap: () => onSendChip(example),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 10,
-                    ),
-                    decoration: BoxDecoration(
-                      color: context.surface,
-                      border: Border.all(color: context.outline),
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                    child: Text(
-                      example,
-                      style: TextStyle(
-                        fontSize: 14,
-                        color: context.muted,
-                        fontWeight: FontWeight.w500,
+                child: Semantics(
+                  button: true,
+                  label: example,
+                  child: InkWell(
+                    onTap: () => onSendChip(example),
+                    borderRadius: BorderRadius.circular(999),
+                    child: Container(
+                      constraints: const BoxConstraints(minHeight: 48),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 10,
+                      ),
+                      decoration: BoxDecoration(
+                        color: context.surface,
+                        border: Border.all(color: context.outline),
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(
+                        example,
+                        style: TextStyle(
+                          fontSize: 14,
+                          color: context.muted,
+                          fontWeight: FontWeight.w500,
+                        ),
                       ),
                     ),
                   ),

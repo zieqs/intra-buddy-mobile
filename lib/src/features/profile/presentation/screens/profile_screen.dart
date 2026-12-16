@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../../app/theme/app_colors.dart';
 import '../../../../core/utils/coordinator_contact.dart';
+import '../../../auth/presentation/providers/auth_controller.dart';
 import '../../../enrollment/presentation/providers/enrollment_provider.dart';
 import '../../../enrollment/presentation/widgets/semester_card.dart';
 import '../providers/profile_controller.dart';
@@ -20,6 +21,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   final _nameCtrl = TextEditingController();
   final _phoneCtrl = TextEditingController();
   bool _isEditing = false;
+  bool _isSaving = false;
 
   @override
   void dispose() {
@@ -38,20 +40,22 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   }
 
   Future<void> _save() async {
-    if (!_formKey.currentState!.validate()) return;
+    if (_isSaving || !_formKey.currentState!.validate()) return;
 
+    final fullName = _nameCtrl.text.trim();
+    final phoneNumber = _phoneCtrl.text.trim().isEmpty
+        ? null
+        : _phoneCtrl.text.trim();
+    setState(() => _isSaving = true);
     final saved = await ref
         .read(profileControllerProvider.notifier)
-        .updateProfile(
-          fullName: _nameCtrl.text.trim(),
-          phoneNumber: _phoneCtrl.text.trim().isEmpty
-              ? null
-              : _phoneCtrl.text.trim(),
-        );
+        .updateProfile(fullName: fullName, phoneNumber: phoneNumber);
 
     if (!mounted) return;
+    setState(() => _isSaving = false);
 
     if (saved) {
+      ref.read(authControllerProvider.notifier).setDisplayName(fullName);
       setState(() => _isEditing = false);
       ScaffoldMessenger.of(
         context,
@@ -76,13 +80,26 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         title: const Text('Profile'),
         actions: [
           IconButton(
+            tooltip: _isEditing ? 'Cancel editing' : 'Edit profile',
             icon: Icon(_isEditing ? Icons.close : Icons.edit),
-            onPressed: _isEditing
+            onPressed: _isSaving
+                ? null
+                : _isEditing
                 ? () => setState(() => _isEditing = false)
                 : _toggleEdit,
           ),
           if (_isEditing)
-            IconButton(icon: const Icon(Icons.check), onPressed: _save),
+            IconButton(
+              tooltip: 'Save profile',
+              icon: _isSaving
+                  ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.check),
+              onPressed: _isSaving ? null : _save,
+            ),
         ],
       ),
       body: profileState.when(

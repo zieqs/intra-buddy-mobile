@@ -36,4 +36,27 @@ void main() {
     await tester.tap(find.text('Mark submitted'));
     expect(taps, 0);
   });
+
+  testWidgets('shows a loading label and ignores taps', (tester) async {
+    var taps = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light,
+        home: Scaffold(
+          body: PrimaryButton(
+            label: 'Sign In',
+            loading: true,
+            loadingLabel: 'Signing in…',
+            onPressed: () => taps++,
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('Signing in…'), findsOneWidget);
+    expect(find.text('Sign In'), findsNothing);
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    await tester.tap(find.byType(PrimaryButton));
+    expect(taps, 0);
+  });
 }

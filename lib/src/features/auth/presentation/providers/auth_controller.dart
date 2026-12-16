@@ -122,4 +122,20 @@ class AuthController extends AsyncNotifier<User?> {
       },
     );
   }
+
+  /// Keeps the cached header user in sync after a profile edit.
+  void setDisplayName(String fullName) {
+    final current = state.value;
+    if (current == null) return;
+    state = AsyncData(
+      User(
+        id: current.id,
+        email: current.email,
+        fullName: fullName,
+        studentId: current.studentId,
+        phoneNumber: current.phoneNumber,
+        role: current.role,
+      ),
+    );
+  }
 }

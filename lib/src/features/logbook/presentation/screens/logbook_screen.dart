@@ -256,7 +256,7 @@ class _LogbookScreenState extends ConsumerState<LogbookScreen>
       isScrollControlled: true,
       builder: (sheetContext) {
         return SafeArea(
-          child: Padding(
+          child: SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(
               AppSpacing.xl,
               AppSpacing.xl,

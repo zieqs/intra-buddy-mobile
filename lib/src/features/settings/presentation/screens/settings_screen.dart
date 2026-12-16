@@ -12,8 +12,7 @@ class SettingsScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final soundEnabled =
-        ref.watch(celebrationSoundEnabledProvider).value ?? true;
+    final soundState = ref.watch(celebrationSoundEnabledProvider);
 
     return Scaffold(
       appBar: AppBar(title: const Text('Settings')),
@@ -69,10 +68,24 @@ class SettingsScreen extends ConsumerWidget {
                   subtitle: const Text(
                     'A short chime when you complete a step',
                   ),
-                  value: soundEnabled,
-                  onChanged: (value) => ref
-                      .read(celebrationSoundEnabledProvider.notifier)
-                      .setEnabled(value),
+                  value: soundState.value ?? false,
+                  onChanged: soundState.hasValue
+                      ? (value) async {
+                          final messenger = ScaffoldMessenger.of(context);
+                          final saved = await ref
+                              .read(celebrationSoundEnabledProvider.notifier)
+                              .setEnabled(value);
+                          if (!saved) {
+                            messenger.showSnackBar(
+                              const SnackBar(
+                                content: Text(
+                                  "Couldn't save the sound setting. Try again.",
+                                ),
+                              ),
+                            );
+                          }
+                        }
+                      : null,
                 ),
                 const Divider(height: 1, indent: 16, endIndent: 16),
                 ListTile(

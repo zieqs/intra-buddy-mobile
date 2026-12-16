@@ -167,4 +167,17 @@ void main() {
 
     expect(find.text('Settings page'), findsOneWidget);
   });
+
+  testWidgets('labels profile app-bar actions', (tester) async {
+    final router = _router();
+    addTearDown(router.dispose);
+    await _pumpProfile(tester, router);
+
+    expect(find.byTooltip('Edit profile'), findsOneWidget);
+    await tester.tap(find.byTooltip('Edit profile'));
+    await tester.pumpAndSettle();
+
+    expect(find.byTooltip('Cancel editing'), findsOneWidget);
+    expect(find.byTooltip('Save profile'), findsOneWidget);
+  });
 }

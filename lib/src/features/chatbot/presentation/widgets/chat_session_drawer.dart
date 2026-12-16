@@ -82,7 +82,7 @@ class _ChatSessionDrawerState extends ConsumerState<ChatSessionDrawer> {
                 children: [
                   Expanded(
                     child: SizedBox(
-                      height: 44,
+                      height: 48,
                       child: OutlinedButton(
                         onPressed: () => Navigator.pop(ctx),
                         style: OutlinedButton.styleFrom(
@@ -101,7 +101,7 @@ class _ChatSessionDrawerState extends ConsumerState<ChatSessionDrawer> {
                   const SizedBox(width: 12),
                   Expanded(
                     child: SizedBox(
-                      height: 44,
+                      height: 48,
                       child: FilledButton(
                         onPressed: () {
                           Navigator.pop(ctx);
@@ -154,7 +154,10 @@ class _ChatSessionDrawerState extends ConsumerState<ChatSessionDrawer> {
                   ),
                   IconButton(
                     icon: Icon(Icons.add, color: context.muted, size: 22),
-                    onPressed: widget.onNewSession,
+                    onPressed: () {
+                      Navigator.of(context).pop();
+                      widget.onNewSession();
+                    },
                     tooltip: 'New Chat',
                   ),
                 ],
@@ -162,35 +165,37 @@ class _ChatSessionDrawerState extends ConsumerState<ChatSessionDrawer> {
             ),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 20),
-              child: Container(
-                height: 44,
-                decoration: BoxDecoration(
-                  color: context.background,
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: TextField(
-                  controller: _searchCtrl,
-                  onChanged: (v) =>
-                      setState(() => _searchQuery = v.toLowerCase()),
-                  decoration: InputDecoration(
-                    hintText: 'Search chats',
-                    hintStyle: TextStyle(
-                      fontSize: 14,
-                      color: context.muted,
-                      fontWeight: FontWeight.w400,
-                    ),
-                    prefixIcon: Icon(
-                      Icons.search,
-                      size: 20,
-                      color: context.muted,
-                    ),
-                    border: InputBorder.none,
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 12,
-                    ),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 48),
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: context.background,
+                    borderRadius: BorderRadius.circular(10),
                   ),
-                  style: TextStyle(fontSize: 14, color: context.onSurface),
+                  child: TextField(
+                    controller: _searchCtrl,
+                    onChanged: (v) =>
+                        setState(() => _searchQuery = v.toLowerCase()),
+                    decoration: InputDecoration(
+                      hintText: 'Search chats',
+                      hintStyle: TextStyle(
+                        fontSize: 14,
+                        color: context.muted,
+                        fontWeight: FontWeight.w400,
+                      ),
+                      prefixIcon: Icon(
+                        Icons.search,
+                        size: 20,
+                        color: context.muted,
+                      ),
+                      border: InputBorder.none,
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 12,
+                      ),
+                    ),
+                    style: TextStyle(fontSize: 14, color: context.onSurface),
+                  ),
                 ),
               ),
             ),
@@ -307,6 +312,7 @@ class _ChatSessionDrawerState extends ConsumerState<ChatSessionDrawer> {
                                     ),
                                   ),
                                   IconButton(
+                                    tooltip: 'Delete chat',
                                     icon: Icon(
                                       Icons.delete_outline,
                                       size: 18,
@@ -316,10 +322,9 @@ class _ChatSessionDrawerState extends ConsumerState<ChatSessionDrawer> {
                                       session.id,
                                       session.title,
                                     ),
-                                    padding: EdgeInsets.zero,
                                     constraints: const BoxConstraints(
-                                      minWidth: 36,
-                                      minHeight: 36,
+                                      minWidth: 48,
+                                      minHeight: 48,
                                     ),
                                   ),
                                 ],

@@ -43,5 +43,23 @@ void main() {
 
       expect(find.text('BACK TO LOGIN'), findsOneWidget);
     });
+
+    testWidgets('scrolls without overflow at 3x text scale', (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(
+              context,
+            ).copyWith(textScaler: const TextScaler.linear(3)),
+            child: child!,
+          ),
+          home: const EmailConfirmationScreen(email: 'test@s.unikl.edu.my'),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(find.text('Verify Your Email'), findsOneWidget);
+    });
   });
 }

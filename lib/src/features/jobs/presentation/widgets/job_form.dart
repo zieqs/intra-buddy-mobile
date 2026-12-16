@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../app/ui/primary_button.dart';
 import '../../domain/entities/job_application.dart';
 import '../providers/job_controller.dart';
 
@@ -164,15 +165,11 @@ class _JobFormState extends ConsumerState<_JobForm> {
                 ),
                 const SizedBox(height: 12),
               ],
-              ElevatedButton(
+              PrimaryButton(
+                label: widget.existing != null ? 'Update' : 'Add',
+                loading: _isSaving,
+                loadingLabel: 'Saving…',
                 onPressed: _isSaving ? null : _submit,
-                child: _isSaving
-                    ? const SizedBox(
-                        height: 20,
-                        width: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : Text(widget.existing != null ? 'Update' : 'Add'),
               ),
             ],
           ),
