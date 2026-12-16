@@ -283,7 +283,7 @@ Loaded via `flutter_dotenv` at app startup in `main.dart`. Both values are valid
 | Email | Must end with `@s.unikl.edu.my` (case-insensitive) |
 | Student ID | Exactly 11 numeric digits |
 | Phone | 9–12 numeric digits |
-| Password | Minimum 6 characters |
+| Password | Minimum 8 characters |
 | Confirm Password | Must match password |
 
 ### Role Model
@@ -464,7 +464,7 @@ The bottom bar is the custom `BuddyDock`: four tabs (Journey, Logbook, Jobs, Bud
 
 - **Screen:** `SettingsScreen` (ConsumerWidget)
 - **Providers:** `authControllerProvider` for sign out, `celebrationSoundEnabledProvider` for the chime preference
-- **UI:** App version (`1.0.0+1`), celebration sound toggle, sign out with confirmation, and a debug-only "send test notification" action (`kDebugMode` only)
+- **UI:** App version read from platform package metadata (`appVersionProvider`, format `version+buildNumber`), celebration sound toggle, sign out with confirmation, and a debug-only "send test notification" action (`kDebugMode` only)
 - **Actions:** Sign out clears the session and the router redirects to `/login`
 
 ---
@@ -505,6 +505,7 @@ The bottom bar is the custom `BuddyDock`: four tabs (Journey, Logbook, Jobs, Bud
 | `chatRepositoryProvider` | `Provider` | `ChatRepository` | — |
 | `profileRepositoryProvider` | `Provider` | `ProfileRepository` | — |
 | `authRepositoryProvider` | `Provider` | `AuthRepository` | — |
+| `appVersionProvider` | `FutureProvider` | `String` | — (platform package metadata) |
 | `celebrationSoundEnabledProvider` | `AsyncNotifierProvider` | `bool` | `setEnabled(bool)` |
 | `celebrationAudioProvider` | `Provider` | `CelebrationAudio` | — |
 | `celebrationFeedbackProvider` | `Provider` | `CelebrationFeedback` | — |
@@ -779,7 +780,7 @@ The app uses **Material 3** with a custom light theme.
 
 | Feature | Status | Notes |
 |---------|--------|-------|
-| Auth (login/signup) | Complete | 3-step signup, student validation, confirmation screen, mapped errors |
+| Auth (login/signup) | Complete | 2-step signup, student validation, confirmation screen, mapped errors (incl. weak/leaked password, captcha, disabled signup, generic duplicate-account response) |
 | Journey (home) | Complete | Chaptered trail (milestones + 14 weeks), next-task card, streak copy, celebration overlay |
 | Enrollment gate | Complete | Resolves the student's current semester; blocks the app with a pending state when none exists |
 | Checklist | Complete | Batched load/insert, optimistic toggle |
