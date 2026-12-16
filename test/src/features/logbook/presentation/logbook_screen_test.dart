@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intra_buddy_mobile_v2/src/app/theme/app_theme.dart';
+import 'package:intra_buddy_mobile_v2/src/app/ui/streak_badge.dart';
 import 'package:intra_buddy_mobile_v2/src/core/errors/failures.dart';
 import 'package:intra_buddy_mobile_v2/src/core/providers/auth_state_provider.dart';
 import 'package:intra_buddy_mobile_v2/src/core/services/auth_service.dart';
@@ -19,6 +20,17 @@ import 'package:mocktail/mocktail.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _MockAuthService extends Mock implements AuthService {}
+
+final _testUserProvider = NotifierProvider<_TestUserNotifier, String?>(
+  _TestUserNotifier.new,
+);
+
+class _TestUserNotifier extends Notifier<String?> {
+  @override
+  String? build() => 'student-1';
+
+  void setUser(String? id) => state = id;
+}
 
 class _FakeLogbookRepository implements LogbookRepository {
   _FakeLogbookRepository(this.weeks);
@@ -81,14 +93,15 @@ Future<_FakeLogbookRepository> _pumpLogbook(
     ProviderScope(
       overrides: [
         authServiceProvider.overrideWithValue(auth),
-        authUserIdProvider.overrideWithValue('student-1'),
+        authUserIdProvider.overrideWith((ref) => ref.watch(_testUserProvider)),
         logbookRepositoryProvider.overrideWithValue(repository),
         unreadNotificationCountProvider.overrideWithValue(0),
-        journeyProvider.overrideWith(
-          (ref) async => loadJourney != null
+        journeyProvider.overrideWith((ref) async {
+          ref.watch(_testUserProvider);
+          return loadJourney != null
               ? await loadJourney()
-              : Journey(semesterStart: DateTime(2000, 1, 1), totalNodes: 1),
-        ),
+              : Journey(semesterStart: DateTime(2000, 1, 1), totalNodes: 1);
+        }),
       ],
       child: MaterialApp(theme: AppTheme.light, home: const LogbookScreen()),
     ),
@@ -210,6 +223,31 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('Undo submission'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'does not keep the previous account journey when the new account fails',
+    (tester) async {
+      var failJourney = false;
+      await _pumpLogbook(
+        tester,
+        loadJourney: () async {
+          if (failJourney) throw Exception('offline');
+          return Journey(streak: 7, semesterStart: DateTime(2000, 1, 1));
+        },
+      );
+      expect(tester.widget<StreakBadge>(find.byType(StreakBadge)).streak, 7);
+
+      failJourney = true;
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(LogbookScreen)),
+      );
+      container.read(_testUserProvider.notifier).setUser('student-2');
+      await tester.pumpAndSettle();
+
+      expect(find.byType(StreakBadge), findsOneWidget);
+      expect(tester.widget<StreakBadge>(find.byType(StreakBadge)).streak, 0);
     },
   );
 }

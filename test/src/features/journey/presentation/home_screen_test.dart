@@ -26,6 +26,17 @@ class _FakeAuthController extends AuthController {
   );
 }
 
+final _testUserProvider = NotifierProvider<_TestUserNotifier, String?>(
+  _TestUserNotifier.new,
+);
+
+class _TestUserNotifier extends Notifier<String?> {
+  @override
+  String? build() => 'student-1';
+
+  void setUser(String? id) => state = id;
+}
+
 class _FailingChecklistRepository implements ChecklistRepository {
   @override
   Future<Result<List<ChecklistItem>>> loadChecklist() async =>
@@ -105,4 +116,59 @@ void main() {
     expect(find.text("Couldn't update. Try again."), findsOneWidget);
     expect(find.text('Milestone done!'), findsNothing);
   });
+
+  testWidgets(
+    'does not show the previous account journey when the new account fails to load',
+    (tester) async {
+      final journeyA = buildJourney(
+        checklist: const [
+          ChecklistItem(
+            id: 1,
+            checklistItemId: 1,
+            title: 'Account A milestone',
+            isCompleted: false,
+            isRequired: true,
+            phase: 'before',
+            displayOrder: 0,
+          ),
+        ],
+        weeks: const [],
+        semesterStart: DateTime(2026, 9, 18),
+        semesterEnd: DateTime(2027, 1, 31),
+        semesterName: 'INTRA Session 1',
+        now: DateTime(2026, 10, 31),
+      );
+
+      await tester.pumpWidget(
+        ProviderScope(
+          retry: (retryCount, error) => null,
+          overrides: [
+            authUserIdProvider.overrideWith(
+              (ref) => ref.watch(_testUserProvider),
+            ),
+            authControllerProvider.overrideWith(_FakeAuthController.new),
+            journeyProvider.overrideWith((ref) async {
+              final user = ref.watch(_testUserProvider);
+              if (user == 'student-2') throw Exception('offline');
+              return journeyA;
+            }),
+            unreadNotificationCountProvider.overrideWithValue(0),
+          ],
+          child: MaterialApp(theme: AppTheme.light, home: const HomeScreen()),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Account A milestone'), findsWidgets);
+
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(HomeScreen)),
+      );
+      container.read(_testUserProvider.notifier).setUser('student-2');
+      await tester.pumpAndSettle();
+
+      expect(find.text("Couldn't load your journey."), findsOneWidget);
+      expect(find.text('Account A milestone'), findsNothing);
+    },
+  );
 }

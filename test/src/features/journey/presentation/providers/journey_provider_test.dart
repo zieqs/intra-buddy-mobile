@@ -66,6 +66,34 @@ class _FakeScheduler implements LogbookReminderScheduler {
   }
 }
 
+class _GatedLogbookRepository implements LogbookRepository {
+  _GatedLogbookRepository();
+
+  final started = Completer<void>();
+  final gate = Completer<void>();
+
+  @override
+  Future<Result<List<LogbookWeek>>> loadExistingWeeks() async {
+    if (!started.isCompleted) started.complete();
+    await gate.future;
+    return Right([
+      LogbookWeek(
+        id: 1,
+        weekNumber: 1,
+        weekEndDate: DateTime(2026, 11, 8),
+        isSubmitted: false,
+      ),
+    ]);
+  }
+
+  @override
+  Future<Result<List<LogbookWeek>>> loadWeeks() => loadExistingWeeks();
+
+  @override
+  Future<Result<LogbookWeek>> toggleSubmitted(int id, bool submitted) async =>
+      throw UnimplementedError();
+}
+
 class _UserAwareLogbookRepository implements LogbookRepository {
   _UserAwareLogbookRepository(this.auth);
 
@@ -189,4 +217,55 @@ void main() {
     await Future<void>.delayed(Duration.zero);
     expect(scheduler.weeks, isEmpty);
   });
+
+  test(
+    'does not reschedule reminders when an old journey load finishes after sign-out',
+    () async {
+      final events = StreamController<AuthState>.broadcast();
+      addTearDown(events.close);
+
+      final auth = _MockAuthService();
+      final userA = _MockUser();
+      when(() => userA.id).thenReturn('student-a');
+      when(() => auth.currentUser).thenReturn(userA);
+      when(() => auth.authStateChanges).thenAnswer((_) => events.stream);
+
+      final supabase = _MockSupabaseClient();
+      when(() => supabase.from(any())).thenThrow(Exception('offline'));
+
+      final repository = _GatedLogbookRepository();
+      final scheduler = _FakeScheduler();
+      final container = ProviderContainer(
+        overrides: [
+          authServiceProvider.overrideWithValue(auth),
+          authStateProvider.overrideWith((ref) => events.stream),
+          supabaseClientProvider.overrideWithValue(supabase),
+          checklistRepositoryProvider.overrideWithValue(
+            _FakeChecklistRepository(),
+          ),
+          logbookRepositoryProvider.overrideWithValue(repository),
+          logbookReminderSchedulerProvider.overrideWithValue(scheduler),
+        ],
+      );
+      addTearDown(container.dispose);
+      container.listen(authStateProvider, (_, _) {});
+
+      final oldJourney = container.read(journeyProvider.future);
+      await repository.started.future;
+
+      when(() => auth.currentUser).thenReturn(null);
+      events.add(const AuthState(AuthChangeEvent.signedOut, null));
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+      await container.pump();
+      await container.read(journeyProvider.future);
+      await Future<void>.delayed(Duration.zero);
+      expect(scheduler.weeks, isEmpty);
+
+      repository.gate.complete();
+      await oldJourney;
+      await Future<void>.delayed(Duration.zero);
+
+      expect(scheduler.weeks, isEmpty);
+    },
+  );
 }

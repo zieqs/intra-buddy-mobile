@@ -59,7 +59,9 @@ class _LogbookScreenState extends ConsumerState<LogbookScreen>
       _journeyUserId = userId;
       _lastJourney = null;
     }
-    if (!journeyAsync.isLoading) {
+    // Do not adopt Riverpod's retained previous value on loading/error; it may
+    // belong to the previous account after an account switch.
+    if (!journeyAsync.isLoading && !journeyAsync.hasError) {
       _lastJourney = journeyAsync.value ?? _lastJourney;
     }
     final journey = _lastJourney;

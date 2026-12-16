@@ -33,8 +33,10 @@ class LogbookController extends AsyncNotifier<List<LogbookWeek>> {
 
   /// Reloads the weeks without replacing already-loaded data on failure.
   Future<bool> refresh() async {
+    final userId = ref.read(authUserIdProvider);
     final repo = ref.read(logbookRepositoryProvider);
     final result = await repo.loadWeeks();
+    if (!ref.mounted || ref.read(authUserIdProvider) != userId) return false;
     return result.fold((_) => false, (weeks) {
       state = AsyncData(weeks);
       return true;
@@ -49,6 +51,7 @@ class LogbookController extends AsyncNotifier<List<LogbookWeek>> {
     if (index == -1) return false;
     if (current[index].isSubmitted == submitted) return true;
 
+    final userId = ref.read(authUserIdProvider);
     final target = current[index];
     final optimistic = [...current];
     optimistic[index] = LogbookWeek(
@@ -62,13 +65,16 @@ class LogbookController extends AsyncNotifier<List<LogbookWeek>> {
 
     final repo = ref.read(logbookRepositoryProvider);
     final result = await repo.toggleSubmitted(id, submitted);
+    final sameAccount = ref.mounted && ref.read(authUserIdProvider) == userId;
     return result.fold(
       (_) {
-        state = AsyncData(current);
+        if (sameAccount) state = AsyncData(current);
         return false;
       },
       (_) {
-        ref.read(dashboardRefreshProvider.notifier).trigger();
+        if (sameAccount) {
+          ref.read(dashboardRefreshProvider.notifier).trigger();
+        }
         return true;
       },
     );

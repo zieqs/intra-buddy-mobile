@@ -61,7 +61,11 @@ final journeyProvider = FutureProvider<Journey>((ref) async {
   );
 
   // Refresh the weekly reminders whenever the journey reloads, including after
-  // a week is marked submitted.
+  // a week is marked submitted. Skip if this load finished after an account
+  // change or sign-out; otherwise it would re-arm the previous account's plan.
+  if (!ref.mounted || ref.read(authUserIdProvider) != userId) {
+    return journey;
+  }
   unawaited(
     syncLogbookReminders(journey, scheduler).catchError((Object _) {
       // Reminders are best-effort; never fail the journey load.

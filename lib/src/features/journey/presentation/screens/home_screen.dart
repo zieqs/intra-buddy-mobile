@@ -42,7 +42,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       _journeyUserId = userId;
       _lastJourney = null;
     }
-    if (!journeyAsync.isLoading) {
+    // Riverpod keeps the previous value in AsyncLoading/AsyncError. Never
+    // adopt that retained value, or a failed load for a new account would
+    // display the previous account's journey.
+    if (!journeyAsync.isLoading && !journeyAsync.hasError) {
       _lastJourney = journeyAsync.value ?? _lastJourney;
     }
     final journey = _lastJourney;

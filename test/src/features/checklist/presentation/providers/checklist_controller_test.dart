@@ -5,9 +5,21 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intra_buddy_mobile_v2/src/core/errors/failures.dart';
 import 'package:intra_buddy_mobile_v2/src/core/providers/auth_state_provider.dart';
+import 'package:intra_buddy_mobile_v2/src/core/providers/dashboard_refresh_provider.dart';
 import 'package:intra_buddy_mobile_v2/src/features/checklist/domain/entities/checklist_item.dart';
 import 'package:intra_buddy_mobile_v2/src/features/checklist/domain/repositories/checklist_repository.dart';
 import 'package:intra_buddy_mobile_v2/src/features/checklist/presentation/providers/checklist_controller.dart';
+
+final _testUserProvider = NotifierProvider<_TestUserNotifier, String?>(
+  _TestUserNotifier.new,
+);
+
+class _TestUserNotifier extends Notifier<String?> {
+  @override
+  String? build() => 'student-1';
+
+  void setUser(String? id) => state = id;
+}
 
 class _FakeChecklistRepository implements ChecklistRepository {
   _FakeChecklistRepository({required this.items, this.toggleCompleter});
@@ -106,6 +118,53 @@ void main() {
       final state = container.read(checklistControllerProvider);
       expect(state.hasError, isFalse);
       expect(state.requireValue.single.isCompleted, isFalse);
+    },
+  );
+
+  test(
+    'a late toggle does not trigger a refresh for the new account',
+    () async {
+      final completer = Completer<Result<ChecklistItem>>();
+      final container = ProviderContainer(
+        overrides: [
+          authUserIdProvider.overrideWith(
+            (ref) => ref.watch(_testUserProvider),
+          ),
+          checklistRepositoryProvider.overrideWithValue(
+            _FakeChecklistRepository(
+              items: [_item(isCompleted: false)],
+              toggleCompleter: completer,
+            ),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+      container.listen(checklistControllerProvider, (_, _) {});
+      await container.read(checklistControllerProvider.future);
+
+      final pending = container
+          .read(checklistControllerProvider.notifier)
+          .toggleItem(1, true);
+      container.read(_testUserProvider.notifier).setUser('student-2');
+      await container.pump();
+      await container.pump();
+
+      completer.complete(
+        const Right(
+          ChecklistItem(
+            id: 1,
+            checklistItemId: 7,
+            title: 'Submit INTRA Official Forms',
+            isCompleted: true,
+            isRequired: true,
+            displayOrder: 0,
+          ),
+        ),
+      );
+      await pending;
+      await container.pump();
+
+      expect(container.read(dashboardRefreshProvider), 0);
     },
   );
 }

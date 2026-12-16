@@ -32,23 +32,29 @@ class ProfileController extends AsyncNotifier<StudentProfile> {
     required String fullName,
     String? phoneNumber,
   }) async {
+    final userId = ref.read(authUserIdProvider);
     final repo = ref.read(profileRepositoryProvider);
     final result = await repo.updateProfile(
       fullName: fullName,
       phoneNumber: phoneNumber,
     );
     return result.fold((_) => false, (profile) {
-      state = AsyncData(profile);
+      if (ref.mounted && ref.read(authUserIdProvider) == userId) {
+        state = AsyncData(profile);
+      }
       return true;
     });
   }
 
   /// Reloads the profile without replacing loaded data on failure.
   Future<bool> refresh() async {
+    final userId = ref.read(authUserIdProvider);
     final repo = ref.read(profileRepositoryProvider);
     final result = await repo.loadProfile();
     return result.fold((_) => false, (profile) {
-      state = AsyncData(profile);
+      if (ref.mounted && ref.read(authUserIdProvider) == userId) {
+        state = AsyncData(profile);
+      }
       return true;
     });
   }

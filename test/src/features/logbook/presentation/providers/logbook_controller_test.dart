@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dartz/dartz.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -7,6 +9,17 @@ import 'package:intra_buddy_mobile_v2/src/features/logbook/domain/repositories/l
 import 'package:intra_buddy_mobile_v2/src/features/logbook/presentation/providers/logbook_controller.dart';
 import 'package:intra_buddy_mobile_v2/src/core/providers/auth_state_provider.dart';
 
+final _testUserProvider = NotifierProvider<_TestUserNotifier, String?>(
+  _TestUserNotifier.new,
+);
+
+class _TestUserNotifier extends Notifier<String?> {
+  @override
+  String? build() => 'student-1';
+
+  void setUser(String? id) => state = id;
+}
+
 class _FakeLogbookRepository implements LogbookRepository {
   _FakeLogbookRepository(this.items);
 
@@ -14,11 +27,15 @@ class _FakeLogbookRepository implements LogbookRepository {
   bool failWrites = false;
   int loadCalls = 0;
   final List<(int, bool)> calls = [];
+  Completer<void>? loadGate;
 
   @override
   Future<Result<List<LogbookWeek>>> loadWeeks() async {
     loadCalls++;
-    return Right(items);
+    final snapshot = items;
+    final gate = loadGate;
+    if (gate != null) await gate.future;
+    return Right(snapshot);
   }
 
   @override
@@ -128,5 +145,33 @@ void main() {
 
     expect(updated, isTrue);
     expect(repo.calls, isEmpty);
+  });
+
+  test('a late refresh does not overwrite the new account weeks', () async {
+    final scoped = ProviderContainer(
+      overrides: [
+        logbookRepositoryProvider.overrideWithValue(repo),
+        authUserIdProvider.overrideWith((ref) => ref.watch(_testUserProvider)),
+      ],
+    );
+    addTearDown(scoped.dispose);
+    scoped.listen(logbookControllerProvider, (_, _) {});
+    await scoped.read(logbookControllerProvider.future);
+
+    final gate = Completer<void>();
+    repo.loadGate = gate;
+    final pending = scoped.read(logbookControllerProvider.notifier).refresh();
+    repo.loadGate = null;
+    repo.items = [_week(9, submitted: true)];
+    scoped.read(_testUserProvider.notifier).setUser('student-2');
+    await scoped.pump();
+    await scoped.pump();
+    expect(scoped.read(logbookControllerProvider).requireValue.single.id, 9);
+
+    gate.complete();
+    await pending;
+    await scoped.pump();
+
+    expect(scoped.read(logbookControllerProvider).requireValue.single.id, 9);
   });
 }

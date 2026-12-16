@@ -36,7 +36,11 @@ final notificationControllerProvider =
 /// Unread badge count, derived from the loaded inbox so the shell and the
 /// notifications screen can never disagree.
 final unreadNotificationCountProvider = Provider<int>((ref) {
-  final items = ref.watch(notificationControllerProvider).value;
+  final state = ref.watch(notificationControllerProvider);
+  // Loading/error states can retain the previous account's list via AsyncValue;
+  // never show its unread count for the new account.
+  if (state.isLoading || state.hasError) return 0;
+  final items = state.value;
   if (items == null) return 0;
   return items.where((notification) => !notification.isRead).length;
 });
@@ -62,10 +66,11 @@ class NotificationController extends AsyncNotifier<List<AppNotification>> {
   /// list update in place when Realtime fires. Returns false on failure so
   /// pull-to-refresh can report it without wiping the current list.
   Future<bool> _refreshFromServer() async {
+    final userId = ref.read(authUserIdProvider);
     final result = await ref
         .read(notificationRepositoryProvider)
         .loadNotifications();
-    if (!ref.mounted) return false;
+    if (!ref.mounted || ref.read(authUserIdProvider) != userId) return false;
     return result.fold((_) => false, (items) {
       state = AsyncData(items);
       return true;
@@ -79,6 +84,7 @@ class NotificationController extends AsyncNotifier<List<AppNotification>> {
     final matches = current.where((n) => n.id == id);
     if (matches.isEmpty || matches.first.isRead) return true;
 
+    final userId = ref.read(authUserIdProvider);
     state = AsyncData(
       current.map((n) => n.id == id ? n.copyWith(isRead: true) : n).toList(),
     );
@@ -87,11 +93,15 @@ class NotificationController extends AsyncNotifier<List<AppNotification>> {
     final result = await repo.markAsRead(id);
     return result.fold(
       (_) {
-        state = AsyncData(current);
+        if (ref.mounted && ref.read(authUserIdProvider) == userId) {
+          state = AsyncData(current);
+        }
         return false;
       },
       (_) {
-        ref.read(dashboardRefreshProvider.notifier).trigger();
+        if (ref.mounted && ref.read(authUserIdProvider) == userId) {
+          ref.read(dashboardRefreshProvider.notifier).trigger();
+        }
         return true;
       },
     );
@@ -102,17 +112,22 @@ class NotificationController extends AsyncNotifier<List<AppNotification>> {
     if (current == null) return false;
     if (current.every((n) => n.isRead)) return true;
 
+    final userId = ref.read(authUserIdProvider);
     state = AsyncData(current.map((n) => n.copyWith(isRead: true)).toList());
 
     final repo = ref.read(notificationRepositoryProvider);
     final result = await repo.markAllAsRead();
     return result.fold(
       (_) {
-        state = AsyncData(current);
+        if (ref.mounted && ref.read(authUserIdProvider) == userId) {
+          state = AsyncData(current);
+        }
         return false;
       },
       (_) {
-        ref.read(dashboardRefreshProvider.notifier).trigger();
+        if (ref.mounted && ref.read(authUserIdProvider) == userId) {
+          ref.read(dashboardRefreshProvider.notifier).trigger();
+        }
         return true;
       },
     );
@@ -127,11 +142,14 @@ class NotificationController extends AsyncNotifier<List<AppNotification>> {
     final readCount = current.where((n) => n.isRead).length;
     if (readCount == 0) return 0;
 
+    final userId = ref.read(authUserIdProvider);
     final repo = ref.read(notificationRepositoryProvider);
     final result = await repo.archiveReadNotifications();
     return result.fold((_) => null, (archived) {
-      state = AsyncData(current.where((n) => !n.isRead).toList());
-      ref.read(dashboardRefreshProvider.notifier).trigger();
+      if (ref.mounted && ref.read(authUserIdProvider) == userId) {
+        state = AsyncData(current.where((n) => !n.isRead).toList());
+        ref.read(dashboardRefreshProvider.notifier).trigger();
+      }
       return archived;
     });
   }
@@ -188,9 +206,11 @@ class ArchivedNotificationsController
 
   /// Reloads the archive without replacing loaded items on failure.
   Future<bool> refresh() async {
+    final userId = ref.read(authUserIdProvider);
     final result = await ref
         .read(notificationRepositoryProvider)
         .loadArchivedNotifications();
+    if (!ref.mounted || ref.read(authUserIdProvider) != userId) return false;
     return result.fold((_) => false, (items) {
       state = AsyncData(items);
       return true;
@@ -202,6 +222,7 @@ class ArchivedNotificationsController
   /// Removes it from the archived list immediately, then refreshes the inbox so
   /// the restored message (and badge) appear again. Returns false on failure.
   Future<bool> restore(int id) async {
+    final userId = ref.read(authUserIdProvider);
     final current = state.value;
     if (current != null) {
       state = AsyncData(current.where((n) => n.id != id).toList());
@@ -211,7 +232,11 @@ class ArchivedNotificationsController
         .read(notificationControllerProvider.notifier)
         .undoArchive(id);
     if (!restored) {
-      if (current != null) state = AsyncData(current);
+      if (current != null &&
+          ref.mounted &&
+          ref.read(authUserIdProvider) == userId) {
+        state = AsyncData(current);
+      }
       return false;
     }
     return true;

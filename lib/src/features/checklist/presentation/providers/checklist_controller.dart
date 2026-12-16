@@ -34,6 +34,7 @@ class ChecklistController extends AsyncNotifier<List<ChecklistItem>> {
   }
 
   Future<bool> toggleItem(int checklistId, bool completed) async {
+    final userId = ref.read(authUserIdProvider);
     final repo = ref.read(checklistRepositoryProvider);
     final current = [...state.value ?? <ChecklistItem>[]];
     final index = current.indexWhere((i) => i.id == checklistId);
@@ -55,9 +56,10 @@ class ChecklistController extends AsyncNotifier<List<ChecklistItem>> {
     state = AsyncData(current);
 
     final result = await repo.toggleItem(checklistId, completed);
+    final sameAccount = ref.mounted && ref.read(authUserIdProvider) == userId;
     return result.fold(
       (_) {
-        if (!ref.mounted) return false;
+        if (!sameAccount) return false;
         final latest = [...state.value ?? const <ChecklistItem>[]];
         final rollbackIndex = latest.indexWhere((i) => i.id == checklistId);
         if (rollbackIndex != -1) {
@@ -67,7 +69,9 @@ class ChecklistController extends AsyncNotifier<List<ChecklistItem>> {
         return false;
       },
       (_) {
-        ref.read(dashboardRefreshProvider.notifier).trigger();
+        if (sameAccount) {
+          ref.read(dashboardRefreshProvider.notifier).trigger();
+        }
         return true;
       },
     );
