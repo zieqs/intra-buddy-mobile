@@ -40,10 +40,7 @@ void main() {
       haptic: () async => throw StateError('no vibrator'),
     );
 
-    await expectLater(
-      feedback.celebrate(soundEnabled: true),
-      completes,
-    );
+    await expectLater(feedback.celebrate(soundEnabled: true), completes);
     expect(attempts, 1);
   });
 }

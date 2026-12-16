@@ -4,10 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../domain/entities/job_application.dart';
 import '../providers/job_controller.dart';
 
-Future<void> showJobForm(
-  BuildContext context, {
-  JobApplication? existing,
-}) {
+Future<void> showJobForm(BuildContext context, {JobApplication? existing}) {
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
@@ -103,7 +100,9 @@ class _JobFormState extends ConsumerState<_JobForm> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                widget.existing != null ? 'Edit application' : 'Add application',
+                widget.existing != null
+                    ? 'Edit application'
+                    : 'Add application',
                 style: Theme.of(context).textTheme.headlineMedium,
               ),
               const SizedBox(height: 16),
@@ -136,7 +135,10 @@ class _JobFormState extends ConsumerState<_JobForm> {
                 ),
                 items: const [
                   DropdownMenuItem(value: 'Pending', child: Text('Pending')),
-                  DropdownMenuItem(value: 'Interview', child: Text('Interview')),
+                  DropdownMenuItem(
+                    value: 'Interview',
+                    child: Text('Interview'),
+                  ),
                   DropdownMenuItem(value: 'Offer', child: Text('Offer')),
                   DropdownMenuItem(value: 'Rejected', child: Text('Rejected')),
                   DropdownMenuItem(value: 'Accepted', child: Text('Accepted')),

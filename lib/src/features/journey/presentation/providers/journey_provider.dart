@@ -27,8 +27,16 @@ final journeyProvider = FutureProvider<Journey>((ref) async {
   ref.watch(dashboardRefreshProvider);
 
   final auth = ref.watch(authServiceProvider);
+  final scheduler = ref.read(logbookReminderSchedulerProvider);
   final userId = auth.currentUser?.id;
-  if (userId == null) return Journey.empty();
+  if (userId == null) {
+    unawaited(
+      clearLogbookReminders(scheduler).catchError((Object _) {
+        // Reminders are best-effort; never fail auth/journey flows.
+      }),
+    );
+    return Journey.empty();
+  }
 
   final checklistRepo = ref.watch(checklistRepositoryProvider);
   final logbookRepo = ref.watch(logbookRepositoryProvider);
@@ -55,10 +63,7 @@ final journeyProvider = FutureProvider<Journey>((ref) async {
   // Refresh the weekly reminders whenever the journey reloads, including after
   // a week is marked submitted.
   unawaited(
-    syncLogbookReminders(
-      journey,
-      ref.read(logbookReminderSchedulerProvider),
-    ).catchError((Object _) {
+    syncLogbookReminders(journey, scheduler).catchError((Object _) {
       // Reminders are best-effort; never fail the journey load.
     }),
   );

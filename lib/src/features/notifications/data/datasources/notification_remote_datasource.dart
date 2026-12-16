@@ -32,6 +32,7 @@ class NotificationRemoteDataSource {
         .from('notifications')
         .update({'archived_at': null})
         .eq('id', id)
+        .eq('recipient_id', _userId)
         .select('id');
   }
 
@@ -44,13 +45,18 @@ class NotificationRemoteDataSource {
   }
 
   Future<void> markAsRead(int id) async {
-    await supabase.from('notifications').update({'is_read': true}).eq('id', id);
+    await supabase
+        .from('notifications')
+        .update({'is_read': true})
+        .eq('id', id)
+        .eq('recipient_id', _userId);
   }
 
   Future<List<Map<String, dynamic>>> archiveReadNotifications() {
     return supabase
         .from('notifications')
         .update({'archived_at': DateTime.now().toIso8601String()})
+        .eq('recipient_id', _userId)
         .eq('is_read', true)
         .isFilter('archived_at', null)
         .select('id');
@@ -61,6 +67,7 @@ class NotificationRemoteDataSource {
         .from('notifications')
         .update({'archived_at': DateTime.now().toIso8601String()})
         .eq('id', id)
+        .eq('recipient_id', _userId)
         .isFilter('archived_at', null)
         .select('id');
   }

@@ -72,16 +72,11 @@ Future<_FakeLogbookRepository> _pumpLogbook(WidgetTester tester) async {
         logbookRepositoryProvider.overrideWithValue(repository),
         unreadNotificationCountProvider.overrideWithValue(0),
         journeyProvider.overrideWith(
-          (ref) async => Journey(
-            semesterStart: DateTime(2000, 1, 1),
-            totalNodes: 1,
-          ),
+          (ref) async =>
+              Journey(semesterStart: DateTime(2000, 1, 1), totalNodes: 1),
         ),
       ],
-      child: MaterialApp(
-        theme: AppTheme.light,
-        home: const LogbookScreen(),
-      ),
+      child: MaterialApp(theme: AppTheme.light, home: const LogbookScreen()),
     ),
   );
   await tester.pumpAndSettle();

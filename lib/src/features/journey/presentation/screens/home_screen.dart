@@ -135,16 +135,31 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     Journey? updated;
     try {
       await ref.read(checklistControllerProvider.future);
-      await ref
+      final ok = await ref
           .read(checklistControllerProvider.notifier)
           .toggleItem(sourceId, action == MilestoneAction.complete);
 
-      if (ref.read(checklistControllerProvider).hasError) {
+      if (!ok) {
         failed = true;
       } else {
         ref.invalidate(journeyProvider);
-        updated = await ref.read(journeyProvider.future);
+        final reloaded = await ref.read(journeyProvider.future);
+        updated = reloaded;
+        final expected = action == MilestoneAction.complete;
+        final updatedNode = _findNode(reloaded, node.id);
+        if (updatedNode == null || updatedNode.isCompleted != expected) {
+          failed = true;
+          updated = null;
+        }
       }
+    } catch (error, stackTrace) {
+      failed = true;
+      updated = null;
+      AppLogger.warning(
+        'Milestone update failed',
+        error: error,
+        stackTrace: stackTrace,
+      );
     } finally {
       saving.remove();
     }
@@ -168,6 +183,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         soundEnabled: ref.read(celebrationSoundEnabledProvider).value ?? true,
       );
     }
+  }
+
+  JourneyNode? _findNode(Journey journey, String id) {
+    for (final chapter in journey.chapters) {
+      for (final candidate in chapter.nodes) {
+        if (candidate.id == id) return candidate;
+      }
+    }
+    return null;
   }
 }
 

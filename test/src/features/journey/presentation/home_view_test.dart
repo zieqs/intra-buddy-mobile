@@ -23,9 +23,7 @@ List<dynamic> _weeks12() {
 }
 
 void main() {
-  testWidgets('shows the headline, next task and full journey', (
-    tester,
-  ) async {
+  testWidgets('shows the headline, next task and full journey', (tester) async {
     final journey = buildJourney(
       checklist: [
         journeyItem(
@@ -71,7 +69,9 @@ void main() {
     expect(find.text('WRAPPING UP'), findsOneWidget);
   });
 
-  testWidgets('shows the empty state when the journey is empty', (tester) async {
+  testWidgets('shows the empty state when the journey is empty', (
+    tester,
+  ) async {
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.light,
@@ -230,7 +230,12 @@ void main() {
     final journey = buildJourney(
       checklist: [
         for (var i = 0; i < 5; i++)
-          journeyItem(id: i + 1, title: 'Ready $i', phase: 'before', done: true),
+          journeyItem(
+            id: i + 1,
+            title: 'Ready $i',
+            phase: 'before',
+            done: true,
+          ),
       ],
       weeks: List.generate(
         12,
@@ -274,7 +279,12 @@ void main() {
     final journey = buildJourney(
       checklist: [
         for (var i = 0; i < 5; i++)
-          journeyItem(id: i + 1, title: 'Ready $i', phase: 'before', done: true),
+          journeyItem(
+            id: i + 1,
+            title: 'Ready $i',
+            phase: 'before',
+            done: true,
+          ),
       ],
       weeks: List.generate(
         12,

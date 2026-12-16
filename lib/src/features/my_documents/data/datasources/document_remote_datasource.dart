@@ -63,7 +63,8 @@ class DocumentRemoteDataSource {
     return response;
   }
 
-  Future<Uint8List> downloadDocument(String storagePath) {
+  Future<Uint8List> downloadDocument(String storagePath) async {
+    _requireOwnedStoragePath(storagePath);
     return supabase.storage.from('student-documents').download(storagePath);
   }
 
@@ -71,11 +72,23 @@ class DocumentRemoteDataSource {
     await supabase
         .from('digital_wallet_items')
         .update({'item_name': itemName})
-        .eq('id', id);
+        .eq('id', id)
+        .eq('student_id', _userId);
   }
 
   Future<void> deleteDocument(int id, String storagePath) async {
+    _requireOwnedStoragePath(storagePath);
     await supabase.storage.from('student-documents').remove([storagePath]);
-    await supabase.from('digital_wallet_items').delete().eq('id', id);
+    await supabase
+        .from('digital_wallet_items')
+        .delete()
+        .eq('id', id)
+        .eq('student_id', _userId);
+  }
+
+  void _requireOwnedStoragePath(String storagePath) {
+    if (!storagePath.startsWith('$_userId/')) {
+      throw Exception('Document is not owned by the signed-in student');
+    }
   }
 }

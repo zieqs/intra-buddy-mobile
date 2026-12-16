@@ -77,6 +77,7 @@ class LogbookRemoteDataSource {
           if (submitted) 'submitted_at': DateTime.now().toIso8601String(),
           if (!submitted) 'submitted_at': null,
         })
-        .eq('id', id);
+        .eq('id', id)
+        .eq('student_id', _userId);
   }
 }

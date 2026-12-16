@@ -62,10 +62,7 @@ void main() {
   test('syncs the reminder schedule with the journey weeks', () async {
     final scheduler = _FakeScheduler();
 
-    await syncLogbookReminders(
-      _journey(week1Submitted: true),
-      scheduler,
-    );
+    await syncLogbookReminders(_journey(week1Submitted: true), scheduler);
 
     expect(scheduler.weeks, hasLength(2));
     expect(scheduler.weeks!.first.isSubmitted, isTrue);

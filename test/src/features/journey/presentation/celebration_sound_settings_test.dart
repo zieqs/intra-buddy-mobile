@@ -11,7 +11,10 @@ void main() {
     final container = ProviderContainer();
     addTearDown(container.dispose);
 
-    expect(await container.read(celebrationSoundEnabledProvider.future), isTrue);
+    expect(
+      await container.read(celebrationSoundEnabledProvider.future),
+      isTrue,
+    );
   });
 
   test('reads a stored preference', () async {

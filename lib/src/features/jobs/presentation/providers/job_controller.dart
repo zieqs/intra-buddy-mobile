@@ -72,14 +72,13 @@ class JobController extends AsyncNotifier<List<JobApplication>> {
     });
   }
 
-  Future<void> deleteApplication(int id) async {
+  Future<bool> deleteApplication(int id) async {
     final repo = ref.read(jobRepositoryProvider);
     final result = await repo.deleteApplication(id);
-    result.fold((failure) => state = AsyncError(failure, StackTrace.current), (
-      _,
-    ) {
+    return result.fold((_) => false, (_) {
       ref.invalidateSelf();
       ref.read(dashboardRefreshProvider.notifier).trigger();
+      return true;
     });
   }
 }

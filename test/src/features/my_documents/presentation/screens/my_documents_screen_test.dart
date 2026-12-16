@@ -16,6 +16,8 @@ class _FakeDocumentRepository implements DocumentRepository {
 
   List<DocumentItem> items;
   int loadCalls = 0;
+  int deleteCalls = 0;
+  bool failDeletes = false;
 
   @override
   Future<Result<List<DocumentItem>>> loadDocuments() async {
@@ -39,8 +41,12 @@ class _FakeDocumentRepository implements DocumentRepository {
       const Left(ServerFailure('not used'));
 
   @override
-  Future<Result<void>> deleteDocument(int id, String storagePath) async =>
-      const Left(ServerFailure('not used'));
+  Future<Result<void>> deleteDocument(int id, String storagePath) async {
+    deleteCalls++;
+    if (failDeletes) return const Left(ServerFailure('offline'));
+    items.removeWhere((item) => item.id == id);
+    return const Right(null);
+  }
 }
 
 DocumentItem _document(int id, String name) => DocumentItem(
@@ -100,5 +106,26 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(repo.loadCalls, 2);
+  });
+
+  testWidgets('keeps the document and reports a failed delete', (tester) async {
+    final repo = await pumpScreen(tester);
+    repo.failDeletes = true;
+
+    await tester.tap(find.byIcon(Icons.more_vert));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Delete Document'), findsOneWidget);
+
+    await tester.tap(find.text('Delete').last);
+    await tester.pumpAndSettle();
+
+    expect(repo.deleteCalls, 1);
+    expect(find.text('Offer Letter'), findsOneWidget);
+    expect(
+      find.text("Couldn't delete the document. Try again."),
+      findsOneWidget,
+    );
   });
 }

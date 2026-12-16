@@ -36,9 +36,9 @@ Future<MilestoneAction?> showMilestoneSheet(
             children: [
               Text(
                 'MILESTONE',
-                style: Theme.of(sheetContext).textTheme.labelLarge?.copyWith(
-                  color: sheetContext.blue,
-                ),
+                style: Theme.of(
+                  sheetContext,
+                ).textTheme.labelLarge?.copyWith(color: sheetContext.blue),
               ),
               const SizedBox(height: 4),
               Text(
@@ -53,18 +53,18 @@ Future<MilestoneAction?> showMilestoneSheet(
                     reference,
                     completed: node.isCompleted,
                   ),
-                  style: Theme.of(sheetContext).textTheme.bodySmall?.copyWith(
-                    color: sheetContext.muted,
-                  ),
+                  style: Theme.of(
+                    sheetContext,
+                  ).textTheme.bodySmall?.copyWith(color: sheetContext.muted),
                 ),
               ],
               if (node.description != null) ...[
                 const SizedBox(height: AppSpacing.sm),
                 Text(
                   node.description!,
-                  style: Theme.of(sheetContext).textTheme.bodyMedium?.copyWith(
-                    color: sheetContext.muted,
-                  ),
+                  style: Theme.of(
+                    sheetContext,
+                  ).textTheme.bodyMedium?.copyWith(color: sheetContext.muted),
                 ),
               ],
               const SizedBox(height: AppSpacing.lg),
@@ -83,9 +83,9 @@ Future<MilestoneAction?> showMilestoneSheet(
                   ),
                   child: Text(
                     'This milestone opens later in the internship.',
-                    style: Theme.of(sheetContext).textTheme.bodySmall?.copyWith(
-                      color: sheetContext.muted,
-                    ),
+                    style: Theme.of(
+                      sheetContext,
+                    ).textTheme.bodySmall?.copyWith(color: sheetContext.muted),
                   ),
                 )
               else

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../../app/theme/app_colors.dart';
+import '../../../../app/ui/saving_overlay.dart';
 import '../../../../core/utils/coordinator_contact.dart';
 import '../../../auth/presentation/providers/auth_controller.dart';
 import '../../../enrollment/presentation/providers/enrollment_provider.dart';
@@ -137,7 +138,26 @@ class SettingsScreen extends ConsumerWidget {
                       ),
                     );
                     if (confirmed == true) {
-                      await ref.read(authControllerProvider.notifier).signOut();
+                      if (!context.mounted) return;
+                      final messenger = ScaffoldMessenger.of(context);
+                      final saving = showSavingOverlay(
+                        context,
+                        label: 'Signing out…',
+                      );
+                      final signedOut = await ref
+                          .read(authControllerProvider.notifier)
+                          .signOut();
+                      saving.remove();
+                      if (!context.mounted) return;
+                      if (!signedOut) {
+                        messenger.showSnackBar(
+                          const SnackBar(
+                            content: Text(
+                              'Could not sign out. Please try again.',
+                            ),
+                          ),
+                        );
+                      }
                     }
                   },
                 ),

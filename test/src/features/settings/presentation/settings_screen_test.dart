@@ -14,10 +14,7 @@ void main() {
   testWidgets('toggles celebration sounds from settings', (tester) async {
     await tester.pumpWidget(
       ProviderScope(
-        child: MaterialApp(
-          theme: AppTheme.light,
-          home: const SettingsScreen(),
-        ),
+        child: MaterialApp(theme: AppTheme.light, home: const SettingsScreen()),
       ),
     );
     await tester.pumpAndSettle();

@@ -172,11 +172,8 @@ class JobsView extends StatelessWidget {
     );
   }
 
-  Widget _divider(BuildContext context) => Container(
-    width: 1,
-    height: 30,
-    color: context.line,
-  );
+  Widget _divider(BuildContext context) =>
+      Container(width: 1, height: 30, color: context.line);
 }
 
 class _PipelineCell extends StatelessWidget {
@@ -192,9 +189,9 @@ class _PipelineCell extends StatelessWidget {
         children: [
           Text(
             '$value',
-            style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-              color: context.blue,
-            ),
+            style: Theme.of(
+              context,
+            ).textTheme.headlineMedium?.copyWith(color: context.blue),
           ),
           const SizedBox(height: 2),
           Text(
@@ -248,25 +245,25 @@ class _JobRow extends StatelessWidget {
                     item.companyName,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                      color: context.ink,
-                    ),
+                    style: Theme.of(
+                      context,
+                    ).textTheme.titleSmall?.copyWith(color: context.ink),
                   ),
                   const SizedBox(height: 2),
                   Text(
                     item.position ?? 'Application',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: context.muted,
-                    ),
+                    style: Theme.of(
+                      context,
+                    ).textTheme.bodySmall?.copyWith(color: context.muted),
                   ),
                   const SizedBox(height: 3),
                   Text(
                     'Applied ${_formatDate(item.applicationDate)}',
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: context.muted,
-                    ),
+                    style: Theme.of(
+                      context,
+                    ).textTheme.bodySmall?.copyWith(color: context.muted),
                   ),
                 ],
               ),

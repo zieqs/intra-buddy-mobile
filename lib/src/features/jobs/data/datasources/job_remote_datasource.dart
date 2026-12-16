@@ -56,12 +56,17 @@ class JobRemoteDataSource {
           'updated_at': DateTime.now().toIso8601String(),
         })
         .eq('id', id)
+        .eq('student_id', _userId)
         .select()
         .single();
     return response;
   }
 
   Future<void> deleteApplication(int id) async {
-    await supabase.from('job_applications').delete().eq('id', id);
+    await supabase
+        .from('job_applications')
+        .delete()
+        .eq('id', id)
+        .eq('student_id', _userId);
   }
 }

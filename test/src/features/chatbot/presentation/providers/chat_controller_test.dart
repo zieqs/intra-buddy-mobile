@@ -78,6 +78,17 @@ ProviderContainer _container(_FakeChatRepository repository) {
   );
 }
 
+final authUserProvider = NotifierProvider<_AuthUserNotifier, String?>(
+  _AuthUserNotifier.new,
+);
+
+class _AuthUserNotifier extends Notifier<String?> {
+  @override
+  String? build() => 'student-1';
+
+  void setUser(String? id) => state = id;
+}
+
 void main() {
   group('ChatController', () {
     test('writes the user message, thinks, then streams the FAQ answer', () {
@@ -169,6 +180,37 @@ void main() {
         expect(repository.added, hasLength(1));
         expect(repository.added.single.content, 'first');
         async.elapse(const Duration(seconds: 2));
+      });
+    });
+
+    test('still answers after the signed-in account changes', () {
+      fakeAsync((async) {
+        final repository = _FakeChatRepository(answer: _answer('Answer'));
+        final container = ProviderContainer(
+          overrides: [
+            authUserIdProvider.overrideWith(
+              (ref) => ref.watch(authUserProvider),
+            ),
+            chatRepositoryProvider.overrideWithValue(repository),
+          ],
+        );
+        addTearDown(container.dispose);
+        container.listen(chatControllerProvider, (_, _) {});
+
+        container.read(authUserProvider.notifier).setUser('student-2');
+        async.flushMicrotasks();
+        final controller = container.read(chatControllerProvider.notifier);
+
+        controller.sendMessage(sessionId: 'session-1', content: 'question');
+        async.flushMicrotasks();
+        async.elapse(const Duration(seconds: 2));
+        async.flushMicrotasks();
+
+        expect(
+          container.read(chatControllerProvider).phase,
+          ChatProcessingPhase.streaming,
+        );
+        expect(container.read(chatControllerProvider).fullContent, 'Answer');
       });
     });
 

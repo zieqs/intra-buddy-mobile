@@ -130,9 +130,9 @@ class LogbookView extends StatelessWidget {
                     ),
                     child: Text(
                       'No other weeks yet.',
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: context.muted,
-                      ),
+                      style: Theme.of(
+                        context,
+                      ).textTheme.bodySmall?.copyWith(color: context.muted),
                     ),
                   )
                 else
@@ -184,9 +184,9 @@ class _ThisWeekCard extends StatelessWidget {
               Expanded(
                 child: Text(
                   'THIS WEEK',
-                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                    color: context.sunText,
-                  ),
+                  style: Theme.of(
+                    context,
+                  ).textTheme.labelSmall?.copyWith(color: context.sunText),
                 ),
               ),
               Text(
@@ -225,9 +225,9 @@ class _ThisWeekCard extends StatelessWidget {
                 Expanded(
                   child: Text(
                     'Submit the logbook through the INTRA portal first, then mark it here.',
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: context.muted,
-                    ),
+                    style: Theme.of(
+                      context,
+                    ).textTheme.bodySmall?.copyWith(color: context.muted),
                   ),
                 ),
               ],
@@ -263,7 +263,8 @@ class _WeekRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final submitted = info.week.isSubmitted;
     final missed = info.state == LogbookWeekState.missed;
-    final current = info.state == LogbookWeekState.current ||
+    final current =
+        info.state == LogbookWeekState.current ||
         info.state == LogbookWeekState.dueSoon;
     final interactive = canSubmit && (submitted || info.canSubmit);
 
@@ -345,9 +346,9 @@ class _WeekRow extends StatelessWidget {
                     'Week ${info.week.weekNumber}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                      color: context.ink,
-                    ),
+                    style: Theme.of(
+                      context,
+                    ).textTheme.titleSmall?.copyWith(color: context.ink),
                   ),
                   const SizedBox(height: 2),
                   Text(
@@ -411,11 +412,12 @@ String _statusLabel(LogbookWeekInfo info) {
     LogbookWeekState.submitted =>
       info.submittedLate ? 'Submitted late' : 'Submitted',
     LogbookWeekState.missed => 'Overdue',
-    LogbookWeekState.dueSoon => info.daysUntilDue == 0
-        ? 'Due today'
-        : info.daysUntilDue == 1
-        ? 'Due tomorrow'
-        : 'Due in ${info.daysUntilDue}d',
+    LogbookWeekState.dueSoon =>
+      info.daysUntilDue == 0
+          ? 'Due today'
+          : info.daysUntilDue == 1
+          ? 'Due tomorrow'
+          : 'Due in ${info.daysUntilDue}d',
     LogbookWeekState.current => 'This week',
     LogbookWeekState.upcoming => 'Upcoming',
   };

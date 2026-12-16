@@ -186,5 +186,7 @@ void main() {
 
     expect(container.read(authUserIdProvider), isNull);
     expect((await container.read(journeyProvider.future)).isEmpty, isTrue);
+    await Future<void>.delayed(Duration.zero);
+    expect(scheduler.weeks, isEmpty);
   });
 }

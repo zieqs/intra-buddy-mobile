@@ -43,7 +43,7 @@ feature/
 
 ### Prerequisites
 
-- Flutter SDK ^3.11.5
+- Flutter SDK >=3.44.0 (tested on Flutter 3.47.8 / Dart 3.13.7)
 - A Supabase project with the schema from `docs/CONTEXT.md`
 
 ### Setup
@@ -53,7 +53,7 @@ feature/
 flutter pub get
 
 # Generate JSON serialization code
-dart run build_runner build
+dart run build_runner build --delete-conflicting-outputs
 
 # Configure environment
 cp .env.example .env
@@ -67,7 +67,7 @@ flutter run
 
 ```bash
 flutter analyze
-dart format .
+dart format --output=none --set-exit-if-changed .
 flutter test
 ```
 

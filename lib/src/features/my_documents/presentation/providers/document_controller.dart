@@ -75,14 +75,13 @@ class DocumentController extends AsyncNotifier<List<DocumentItem>> {
     });
   }
 
-  Future<void> deleteDocument(int id, String storagePath) async {
+  Future<bool> deleteDocument(int id, String storagePath) async {
     final repo = ref.read(documentRepositoryProvider);
     final result = await repo.deleteDocument(id, storagePath);
-    result.fold((failure) => state = AsyncError(failure, StackTrace.current), (
-      _,
-    ) {
+    return result.fold((_) => false, (_) {
       ref.invalidateSelf();
       ref.read(dashboardRefreshProvider.notifier).trigger();
+      return true;
     });
   }
 }

@@ -13,11 +13,13 @@ class _FakeDocumentRepository implements DocumentRepository {
   bool failUploads = false;
   bool failDownloads = false;
   bool failRenames = false;
+  bool failDeletes = false;
   String failureMessage = 'new row violates row-level security policy';
   int uploadCalls = 0;
   int loadCalls = 0;
   int downloadCalls = 0;
   int renameCalls = 0;
+  int deleteCalls = 0;
   String? lastRenamedTo;
 
   @override
@@ -61,8 +63,12 @@ class _FakeDocumentRepository implements DocumentRepository {
   }
 
   @override
-  Future<Result<void>> deleteDocument(int id, String storagePath) async =>
-      const Right(null);
+  Future<Result<void>> deleteDocument(int id, String storagePath) async {
+    deleteCalls++;
+    if (failDeletes) return const Left(ServerFailure('offline'));
+    items.removeWhere((item) => item.id == id);
+    return const Right(null);
+  }
 }
 
 void main() {
@@ -71,6 +77,15 @@ void main() {
 
   setUp(() async {
     repo = _FakeDocumentRepository();
+    repo.items.add(
+      DocumentItem(
+        id: 1,
+        itemName: 'Offer Letter',
+        filePath: 'student-1/offer.pdf',
+        fileType: 'pdf',
+        uploadedAt: DateTime(2026, 10, 27),
+      ),
+    );
     container = ProviderContainer(
       overrides: [
         documentRepositoryProvider.overrideWithValue(repo),
@@ -167,6 +182,30 @@ void main() {
       expect(renamed, isFalse);
       expect(container.read(documentControllerProvider).hasError, isFalse);
       expect(container.read(documentControllerProvider).value, isNotNull);
+    });
+  });
+
+  group('deleteDocument', () {
+    test('reports success and removes the item', () async {
+      final deleted = await container
+          .read(documentControllerProvider.notifier)
+          .deleteDocument(1, 'student-1/offer.pdf');
+
+      expect(deleted, isTrue);
+      expect(repo.deleteCalls, 1);
+      expect(container.read(documentControllerProvider).value, isEmpty);
+    });
+
+    test('keeps the loaded list and reports false on failure', () async {
+      repo.failDeletes = true;
+
+      final deleted = await container
+          .read(documentControllerProvider.notifier)
+          .deleteDocument(1, 'student-1/offer.pdf');
+
+      expect(deleted, isFalse);
+      expect(container.read(documentControllerProvider).hasError, isFalse);
+      expect(container.read(documentControllerProvider).value, hasLength(1));
     });
   });
 }

@@ -31,10 +31,7 @@ void main() {
       _contrast(AppColors.white, AppColors.blue),
       greaterThanOrEqualTo(4.5),
     );
-    expect(
-      _contrast(AppColors.ink, AppColors.page),
-      greaterThanOrEqualTo(4.5),
-    );
+    expect(_contrast(AppColors.ink, AppColors.page), greaterThanOrEqualTo(4.5));
     expect(
       _contrast(AppColors.muted, AppColors.page),
       greaterThanOrEqualTo(4.5),

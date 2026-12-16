@@ -36,3 +36,8 @@ Future<void> syncLogbookReminders(
 ) {
   return scheduler.reschedule(reminderWeeksFromJourney(journey));
 }
+
+/// Clears all locally scheduled reminders, e.g. when signing out.
+Future<void> clearLogbookReminders(LogbookReminderScheduler scheduler) {
+  return scheduler.reschedule(const []);
+}

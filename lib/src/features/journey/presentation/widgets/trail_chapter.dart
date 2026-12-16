@@ -36,16 +36,16 @@ class TrailChapter extends StatelessWidget {
               Expanded(
                 child: Text(
                   chapter.title.toUpperCase(),
-                  style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                    color: context.muted,
-                  ),
+                  style: Theme.of(
+                    context,
+                  ).textTheme.labelLarge?.copyWith(color: context.muted),
                 ),
               ),
               Text(
                 '${chapter.completed} / ${chapter.total}',
-                style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                  color: context.blue,
-                ),
+                style: Theme.of(
+                  context,
+                ).textTheme.labelLarge?.copyWith(color: context.blue),
               ),
             ],
           ),

@@ -1,5 +1,27 @@
+import 'package:dartz/dartz.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intra_buddy_mobile_v2/src/core/errors/failures.dart';
+import 'package:intra_buddy_mobile_v2/src/core/providers/auth_state_provider.dart';
+import 'package:intra_buddy_mobile_v2/src/core/services/auth_service.dart';
+import 'package:intra_buddy_mobile_v2/src/features/auth/domain/repositories/auth_repository.dart';
 import 'package:intra_buddy_mobile_v2/src/features/auth/presentation/providers/auth_controller.dart';
+import 'package:intra_buddy_mobile_v2/src/features/logbook/presentation/logbook_reminder_planner.dart';
+import 'package:intra_buddy_mobile_v2/src/features/logbook/presentation/logbook_reminder_sync.dart';
+import 'package:mocktail/mocktail.dart';
+
+class _MockAuthService extends Mock implements AuthService {}
+
+class _MockAuthRepository extends Mock implements AuthRepository {}
+
+class _FakeScheduler implements LogbookReminderScheduler {
+  List<ReminderWeek>? weeks;
+
+  @override
+  Future<void> reschedule(List<ReminderWeek> weeks) async {
+    this.weeks = weeks;
+  }
+}
 
 void main() {
   group('mapAuthError', () {
@@ -59,5 +81,68 @@ void main() {
       final result = AuthController.mapAuthError('Some unknown error');
       expect(result, 'Something went wrong. Please try again.');
     });
+  });
+
+  test('signing out clears pending logbook reminders', () async {
+    final auth = _MockAuthService();
+    when(() => auth.currentUser).thenReturn(null);
+    final repo = _MockAuthRepository();
+    when(() => repo.signOut()).thenAnswer((_) async => const Right(null));
+    final scheduler = _FakeScheduler();
+
+    final container = ProviderContainer(
+      overrides: [
+        authServiceProvider.overrideWithValue(auth),
+        authRepositoryProvider.overrideWithValue(repo),
+        logbookReminderSchedulerProvider.overrideWithValue(scheduler),
+      ],
+    );
+    addTearDown(container.dispose);
+    container.listen(authControllerProvider, (_, _) {});
+    await container.read(authControllerProvider.future);
+
+    final signedOut = await container
+        .read(authControllerProvider.notifier)
+        .signOut();
+    await Future<void>.delayed(Duration.zero);
+
+    expect(signedOut, isTrue);
+    expect(scheduler.weeks, isEmpty);
+  });
+
+  test('failed sign-out reports false and keeps reminders', () async {
+    final auth = _MockAuthService();
+    when(() => auth.currentUser).thenReturn(null);
+    final repo = _MockAuthRepository();
+    when(
+      () => repo.signOut(),
+    ).thenAnswer((_) async => const Left(ServerFailure('offline')));
+    final scheduler = _FakeScheduler()
+      ..weeks = [
+        ReminderWeek(
+          weekNumber: 1,
+          endDate: DateTime(2026, 11, 8),
+          isSubmitted: false,
+        ),
+      ];
+
+    final container = ProviderContainer(
+      overrides: [
+        authServiceProvider.overrideWithValue(auth),
+        authRepositoryProvider.overrideWithValue(repo),
+        logbookReminderSchedulerProvider.overrideWithValue(scheduler),
+      ],
+    );
+    addTearDown(container.dispose);
+    container.listen(authControllerProvider, (_, _) {});
+    await container.read(authControllerProvider.future);
+
+    final signedOut = await container
+        .read(authControllerProvider.notifier)
+        .signOut();
+    await Future<void>.delayed(Duration.zero);
+
+    expect(signedOut, isFalse);
+    expect(scheduler.weeks, isNotEmpty);
   });
 }

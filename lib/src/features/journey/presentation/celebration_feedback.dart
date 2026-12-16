@@ -9,17 +9,16 @@ import '../../../core/utils/app_logger.dart';
 /// still confirms the completion.
 class CelebrationFeedback {
   CelebrationFeedback({
-    required Future<void> Function() playSound,
+    required this.playSound,
     Future<void> Function()? haptic,
-  }) : _playSound = playSound,
-       _haptic = haptic ?? HapticFeedback.mediumImpact;
+  }) : haptic = haptic ?? HapticFeedback.mediumImpact;
 
-  final Future<void> Function() _playSound;
-  final Future<void> Function() _haptic;
+  final Future<void> Function() playSound;
+  final Future<void> Function() haptic;
 
   Future<void> celebrate({required bool soundEnabled}) async {
     try {
-      await _haptic();
+      await haptic();
     } catch (error, stackTrace) {
       // Haptics are a bonus; never let them block the celebration.
       AppLogger.warning(
@@ -32,7 +31,7 @@ class CelebrationFeedback {
     if (!soundEnabled) return;
 
     try {
-      await _playSound();
+      await playSound();
     } catch (error, stackTrace) {
       // A missing audio device must not break marking a milestone.
       AppLogger.warning(

@@ -33,28 +33,43 @@ class ChecklistController extends AsyncNotifier<List<ChecklistItem>> {
     return result.fold((failure) => throw failure, (items) => items);
   }
 
-  Future<void> toggleItem(int checklistId, bool completed) async {
+  Future<bool> toggleItem(int checklistId, bool completed) async {
     final repo = ref.read(checklistRepositoryProvider);
-    state = await AsyncValue.guard(() async {
-      final current = [...state.value ?? <ChecklistItem>[]];
-      final index = current.indexWhere((i) => i.id == checklistId);
-      if (index != -1) {
-        current[index] = ChecklistItem(
-          id: current[index].id,
-          checklistItemId: current[index].checklistItemId,
-          title: current[index].title,
-          description: current[index].description,
-          isCompleted: completed,
-          isRequired: current[index].isRequired,
-          completedAt: completed ? DateTime.now() : null,
-          phase: current[index].phase,
-          dueDate: current[index].dueDate,
-          displayOrder: current[index].displayOrder,
-        );
-      }
-      await repo.toggleItem(checklistId, completed);
-      ref.read(dashboardRefreshProvider.notifier).trigger();
-      return current;
-    });
+    final current = [...state.value ?? <ChecklistItem>[]];
+    final index = current.indexWhere((i) => i.id == checklistId);
+    if (index == -1) return false;
+
+    final original = current[index];
+    current[index] = ChecklistItem(
+      id: original.id,
+      checklistItemId: original.checklistItemId,
+      title: original.title,
+      description: original.description,
+      isCompleted: completed,
+      isRequired: original.isRequired,
+      completedAt: completed ? DateTime.now() : null,
+      phase: original.phase,
+      dueDate: original.dueDate,
+      displayOrder: original.displayOrder,
+    );
+    state = AsyncData(current);
+
+    final result = await repo.toggleItem(checklistId, completed);
+    return result.fold(
+      (_) {
+        if (!ref.mounted) return false;
+        final latest = [...state.value ?? const <ChecklistItem>[]];
+        final rollbackIndex = latest.indexWhere((i) => i.id == checklistId);
+        if (rollbackIndex != -1) {
+          latest[rollbackIndex] = original;
+          state = AsyncData(latest);
+        }
+        return false;
+      },
+      (_) {
+        ref.read(dashboardRefreshProvider.notifier).trigger();
+        return true;
+      },
+    );
   }
 }

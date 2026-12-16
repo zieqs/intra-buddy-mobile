@@ -81,12 +81,15 @@ final chatControllerProvider =
 
 class ChatController extends Notifier<ChatProcessingState> {
   Timer? _thinkingTimer;
-  bool _disposed = false;
+  int _sessionGeneration = 0;
 
   @override
   ChatProcessingState build() {
     ref.watch(authUserIdProvider);
-    ref.onDispose(() => _disposed = true);
+    final generation = ++_sessionGeneration;
+    ref.onDispose(() {
+      if (_sessionGeneration == generation) _sessionGeneration++;
+    });
     return const ChatProcessingState();
   }
 
@@ -99,9 +102,11 @@ class ChatController extends Notifier<ChatProcessingState> {
   }) async {
     if (state.phase != ChatProcessingPhase.idle) return;
 
+    final generation = _sessionGeneration;
     final repo = ref.read(chatRepositoryProvider);
 
     await repo.addMessage(sessionId: sessionId, role: 'user', content: content);
+    if (generation != _sessionGeneration) return;
     ref.invalidate(messagesProvider(sessionId));
 
     state = ChatProcessingState(
@@ -115,12 +120,18 @@ class ChatController extends Notifier<ChatProcessingState> {
       (faqMessage) => faqMessage?.content ?? _fallbackMessage,
     );
 
-    if (_disposed || state.phase != ChatProcessingPhase.thinking) return;
+    if (generation != _sessionGeneration ||
+        state.phase != ChatProcessingPhase.thinking) {
+      return;
+    }
 
     final delay = Duration(milliseconds: 800 + Random().nextInt(400));
     await Future.delayed(delay);
 
-    if (_disposed || state.phase != ChatProcessingPhase.thinking) return;
+    if (generation != _sessionGeneration ||
+        state.phase != ChatProcessingPhase.thinking) {
+      return;
+    }
 
     state = ChatProcessingState(
       phase: ChatProcessingPhase.streaming,
@@ -138,12 +149,14 @@ class ChatController extends Notifier<ChatProcessingState> {
       return;
     }
 
+    final generation = _sessionGeneration;
     final repo = ref.read(chatRepositoryProvider);
     await repo.addMessage(
       sessionId: currentState.sessionId!,
       role: 'assistant',
       content: currentState.fullContent!,
     );
+    if (generation != _sessionGeneration) return;
     ref.invalidate(messagesProvider(currentState.sessionId!));
     state = const ChatProcessingState();
   }

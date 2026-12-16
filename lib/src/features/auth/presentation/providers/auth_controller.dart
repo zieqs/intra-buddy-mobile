@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../domain/repositories/auth_repository.dart';
 import '../../data/datasources/auth_remote_datasource.dart';
@@ -5,6 +7,7 @@ import '../../data/repositories/auth_repository_impl.dart';
 import '../../../../core/providers/auth_state_provider.dart';
 import '../../domain/entities/user.dart';
 import '../../../../core/errors/failures.dart';
+import '../../../logbook/presentation/logbook_reminder_sync.dart';
 
 final authRepositoryProvider = Provider<AuthRepository>((ref) {
   final authService = ref.watch(authServiceProvider);
@@ -98,12 +101,25 @@ class AuthController extends AsyncNotifier<User?> {
     }, (user) => state = AsyncData(user));
   }
 
-  Future<void> signOut() async {
+  Future<bool> signOut() async {
     final repo = ref.read(authRepositoryProvider);
     final result = await repo.signOut();
-    result.fold(
-      (failure) => state = AsyncError(failure, StackTrace.current),
-      (_) => state = const AsyncData(null),
+    return result.fold(
+      (failure) {
+        state = AsyncError(failure, StackTrace.current);
+        return false;
+      },
+      (_) {
+        state = const AsyncData(null);
+        unawaited(
+          clearLogbookReminders(
+            ref.read(logbookReminderSchedulerProvider),
+          ).catchError((Object _) {
+            // Reminders are best-effort; sign-out still succeeds.
+          }),
+        );
+        return true;
+      },
     );
   }
 }

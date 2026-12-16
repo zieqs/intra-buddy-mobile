@@ -40,12 +40,12 @@ void main() {
               child: SizedBox(
                 width: 320,
                 child: CurrentTaskCard(
-                node: journeyNode(
-                  kind: JourneyNodeKind.milestone,
-                  title:
-                      'Submit the supervisor confirmation and final evaluation form',
-                  weekNumber: null,
-                ),
+                  node: journeyNode(
+                    kind: JourneyNodeKind.milestone,
+                    title:
+                        'Submit the supervisor confirmation and final evaluation form',
+                    weekNumber: null,
+                  ),
                   actionLabel: 'Mark done',
                   onAction: () {},
                 ),

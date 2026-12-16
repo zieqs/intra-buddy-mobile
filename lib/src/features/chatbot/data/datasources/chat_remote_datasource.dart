@@ -28,11 +28,17 @@ class ChatRemoteDataSource {
   }
 
   Future<void> deleteSession(String id) async {
+    await _requireOwnedSession(id);
     await supabase.from('chat_messages').delete().eq('session_id', id);
-    await supabase.from('chat_sessions').delete().eq('id', id);
+    await supabase
+        .from('chat_sessions')
+        .delete()
+        .eq('id', id)
+        .eq('student_id', _userId);
   }
 
   Future<List<Map<String, dynamic>>> loadMessages(String sessionId) async {
+    await _requireOwnedSession(sessionId);
     return supabase
         .from('chat_messages')
         .select()
@@ -46,6 +52,7 @@ class ChatRemoteDataSource {
     required String content,
     int? matchedFaqId,
   }) async {
+    await _requireOwnedSession(sessionId);
     final payload = <String, dynamic>{
       'session_id': sessionId,
       'role': role,
@@ -57,7 +64,8 @@ class ChatRemoteDataSource {
     await supabase
         .from('chat_sessions')
         .update({'updated_at': now})
-        .eq('id', sessionId);
+        .eq('id', sessionId)
+        .eq('student_id', _userId);
 
     if (role == 'user') {
       final snippet = content.length > 60
@@ -67,6 +75,7 @@ class ChatRemoteDataSource {
           .from('chat_sessions')
           .update({'title': snippet})
           .eq('id', sessionId)
+          .eq('student_id', _userId)
           .filter('title', 'is', 'null');
     }
 
@@ -76,6 +85,18 @@ class ChatRemoteDataSource {
         .select()
         .single();
     return response;
+  }
+
+  Future<void> _requireOwnedSession(String sessionId) async {
+    final session = await supabase
+        .from('chat_sessions')
+        .select('id')
+        .eq('id', sessionId)
+        .eq('student_id', _userId)
+        .maybeSingle();
+    if (session == null) {
+      throw Exception('Chat session not found for the signed-in student');
+    }
   }
 
   Future<FaqEntry?> findAnswer(String userMessage) async {

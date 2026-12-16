@@ -78,6 +78,7 @@ class ChecklistRemoteDataSource {
           'is_completed': completed,
           'completed_at': completed ? DateTime.now().toIso8601String() : null,
         })
-        .eq('id', checklistId);
+        .eq('id', checklistId)
+        .eq('student_id', _userId);
   }
 }
