@@ -6,7 +6,7 @@ import '../semester_date_format.dart';
 
 /// Read-only display of the student's INTRA session.
 ///
-/// Used during signup (the session they are about to join) and in Settings
+/// Used during signup (the session they are about to join) and in Profile
 /// (the session they are enrolled in). The student never edits this; only the
 /// coordinator can change it.
 class SemesterCard extends StatelessWidget {

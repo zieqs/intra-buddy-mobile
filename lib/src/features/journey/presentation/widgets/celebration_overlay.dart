@@ -90,9 +90,9 @@ class CelebrationOverlay extends StatelessWidget {
                   Text(
                     subline,
                     textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: AppColors.white.withValues(alpha: 0.85),
-                    ),
+                    style: Theme.of(
+                      context,
+                    ).textTheme.bodyMedium?.copyWith(color: AppColors.white),
                   ),
                   const SizedBox(height: AppSpacing.xl),
                   Container(
@@ -149,9 +149,9 @@ class CelebrationOverlay extends StatelessWidget {
                     onPressed: onContinue,
                     child: Text(
                       'BACK TO JOURNEY',
-                      style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                        color: AppColors.white.withValues(alpha: 0.8),
-                      ),
+                      style: Theme.of(
+                        context,
+                      ).textTheme.labelLarge?.copyWith(color: AppColors.white),
                     ),
                   ),
                 ],

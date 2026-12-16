@@ -11,8 +11,8 @@ JobApplicationModel _$JobApplicationModelFromJson(Map<String, dynamic> json) =>
       id: (json['id'] as num).toInt(),
       companyName: json['company_name'] as String,
       position: json['position'] as String?,
-      applicationDate: DateTime.parse(json['application_date'] as String),
-      status: json['status'] as String,
+      applicationDate: parseJsonDateTime(json['application_date']),
+      status: json['status'] as String? ?? 'Pending',
       notes: json['notes'] as String?,
     );
 

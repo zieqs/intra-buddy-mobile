@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../../../app/theme/app_colors.dart';
+import '../../../../core/utils/coordinator_contact.dart';
+import '../../../enrollment/presentation/providers/enrollment_provider.dart';
+import '../../../enrollment/presentation/widgets/semester_card.dart';
 import '../providers/profile_controller.dart';
 
 class ProfileScreen extends ConsumerStatefulWidget {
@@ -64,6 +68,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   @override
   Widget build(BuildContext context) {
     final profileState = ref.watch(profileControllerProvider);
+    final enrollment = ref.watch(currentEnrollmentProvider);
+    final contact = configuredCoordinatorContact();
 
     return Scaffold(
       appBar: AppBar(
@@ -116,38 +122,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 ),
               ),
               const SizedBox(height: 24),
-              Card(
-                margin: const EdgeInsets.only(bottom: 8),
-                child: Column(
-                  children: [
-                    ListTile(
-                      leading: const Icon(
-                        Icons.folder_outlined,
-                        color: AppColors.primary,
-                      ),
-                      title: const Text('My documents'),
-                      subtitle: const Text('Offers, forms and files'),
-                      trailing: const Icon(Icons.chevron_right_rounded),
-                      onTap: () => context.push('/my-documents'),
-                    ),
-                    const Divider(height: 1, indent: 16, endIndent: 16),
-                    ListTile(
-                      leading: const Icon(
-                        Icons.settings_outlined,
-                        color: AppColors.primary,
-                      ),
-                      title: const Text('Settings'),
-                      subtitle: const Text(
-                        'Notifications, sign out and app info',
-                      ),
-                      trailing: const Icon(Icons.chevron_right_rounded),
-                      onTap: () => context.push('/settings'),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 8),
-              if (_isEditing) ...[
+              if (_isEditing)
                 Form(
                   key: _formKey,
                   child: Column(
@@ -184,33 +159,100 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                       ),
                     ],
                   ),
+                )
+              else
+                Card(
+                  margin: const EdgeInsets.only(bottom: 8),
+                  child: Column(
+                    children: [
+                      _profileField(
+                        context: context,
+                        label: 'Full Name',
+                        value: profile.fullName,
+                        icon: Icons.person_outlined,
+                      ),
+                      const Divider(height: 1, indent: 16, endIndent: 16),
+                      _profileField(
+                        context: context,
+                        label: 'Email',
+                        value: profile.email,
+                        icon: Icons.email_outlined,
+                      ),
+                      const Divider(height: 1, indent: 16, endIndent: 16),
+                      _profileField(
+                        context: context,
+                        label: 'Student ID',
+                        value: profile.studentId ?? 'Not set',
+                        icon: Icons.badge_outlined,
+                      ),
+                      const Divider(height: 1, indent: 16, endIndent: 16),
+                      _profileField(
+                        context: context,
+                        label: 'Phone Number',
+                        value: profile.phoneNumber ?? 'Not set',
+                        icon: Icons.phone_outlined,
+                      ),
+                    ],
+                  ),
                 ),
-              ] else ...[
-                _profileField(
-                  context: context,
-                  label: 'Full Name',
-                  value: profile.fullName,
-                  icon: Icons.person_outlined,
+              const SizedBox(height: 8),
+              enrollment.when(
+                loading: () => const SemesterCard(loading: true),
+                error: (error, _) => SemesterCard(
+                  error: true,
+                  caption: 'Check your connection and try again.',
+                  onRetry: () => ref.invalidate(currentEnrollmentProvider),
+                  onContact: contact == null
+                      ? null
+                      : () => launchUrl(
+                          contact,
+                          mode: LaunchMode.externalApplication,
+                        ),
                 ),
-                _profileField(
-                  context: context,
-                  label: 'Email',
-                  value: profile.email,
-                  icon: Icons.email_outlined,
+                data: (value) => SemesterCard(
+                  enrollment: value,
+                  caption: value == null
+                      ? 'Ask your coordinator to enroll you in your INTRA session.'
+                      : 'Not your session? Contact your coordinator.',
+                  onContact: contact == null
+                      ? null
+                      : () => launchUrl(
+                          contact,
+                          mode: LaunchMode.externalApplication,
+                        ),
                 ),
-                _profileField(
-                  context: context,
-                  label: 'Student ID',
-                  value: profile.studentId ?? 'Not set',
-                  icon: Icons.badge_outlined,
+              ),
+              const SizedBox(height: 8),
+              Card(
+                margin: const EdgeInsets.only(bottom: 8),
+                child: Column(
+                  children: [
+                    ListTile(
+                      leading: const Icon(
+                        Icons.folder_outlined,
+                        color: AppColors.primary,
+                      ),
+                      title: const Text('My documents'),
+                      subtitle: const Text('Offers, forms and files'),
+                      trailing: const Icon(Icons.chevron_right_rounded),
+                      onTap: () => context.push('/my-documents'),
+                    ),
+                    const Divider(height: 1, indent: 16, endIndent: 16),
+                    ListTile(
+                      leading: const Icon(
+                        Icons.settings_outlined,
+                        color: AppColors.primary,
+                      ),
+                      title: const Text('Settings'),
+                      subtitle: const Text(
+                        'Notifications, sign out and app info',
+                      ),
+                      trailing: const Icon(Icons.chevron_right_rounded),
+                      onTap: () => context.push('/settings'),
+                    ),
+                  ],
                 ),
-                _profileField(
-                  context: context,
-                  label: 'Phone Number',
-                  value: profile.phoneNumber ?? 'Not set',
-                  icon: Icons.phone_outlined,
-                ),
-              ],
+              ),
             ],
           );
         },
@@ -234,17 +276,14 @@ Widget _profileField({
   required String value,
   required IconData icon,
 }) {
-  return Card(
-    margin: const EdgeInsets.only(bottom: 8),
-    child: ListTile(
-      leading: Icon(icon, color: AppColors.primary),
-      title: Text(value, style: Theme.of(context).textTheme.titleMedium),
-      subtitle: Text(
-        label,
-        style: Theme.of(
-          context,
-        ).textTheme.bodySmall?.copyWith(color: context.muted),
-      ),
+  return ListTile(
+    leading: Icon(icon, color: AppColors.primary),
+    title: Text(value, style: Theme.of(context).textTheme.titleMedium),
+    subtitle: Text(
+      label,
+      style: Theme.of(
+        context,
+      ).textTheme.bodySmall?.copyWith(color: context.muted),
     ),
   );
 }

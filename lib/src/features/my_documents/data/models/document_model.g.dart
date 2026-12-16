@@ -12,7 +12,7 @@ DocumentModel _$DocumentModelFromJson(Map<String, dynamic> json) =>
       itemName: json['item_name'] as String,
       filePath: json['file_path'] as String,
       fileType: json['file_type'] as String?,
-      uploadedAt: DateTime.parse(json['uploaded_at'] as String),
+      uploadedAt: parseJsonDateTime(json['uploaded_at']),
       notes: json['notes'] as String?,
     );
 

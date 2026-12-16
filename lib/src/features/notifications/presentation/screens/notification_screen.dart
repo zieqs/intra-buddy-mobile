@@ -37,9 +37,21 @@ class NotificationScreen extends ConsumerWidget {
           ),
           if (unread > 0)
             TextButton.icon(
-              onPressed: () => ref
-                  .read(notificationControllerProvider.notifier)
-                  .markAllAsRead(),
+              onPressed: () async {
+                final messenger = ScaffoldMessenger.of(context);
+                final marked = await ref
+                    .read(notificationControllerProvider.notifier)
+                    .markAllAsRead();
+                if (!marked) {
+                  messenger.showSnackBar(
+                    const SnackBar(
+                      content: Text(
+                        "Couldn't mark notifications as read. Try again.",
+                      ),
+                    ),
+                  );
+                }
+              },
               icon: const Icon(Icons.done_all, size: 18),
               label: const Text('Mark all read'),
             ),
@@ -316,11 +328,20 @@ class _NotificationCard extends ConsumerWidget {
         color: notification.isRead ? null : context.primaryContainer,
         child: InkWell(
           borderRadius: BorderRadius.circular(12),
-          onTap: () {
-            if (!notification.isRead) {
-              ref
-                  .read(notificationControllerProvider.notifier)
-                  .markAsRead(notification.id);
+          onTap: () async {
+            if (notification.isRead) return;
+            final messenger = ScaffoldMessenger.of(context);
+            final marked = await ref
+                .read(notificationControllerProvider.notifier)
+                .markAsRead(notification.id);
+            if (!marked) {
+              messenger.showSnackBar(
+                const SnackBar(
+                  content: Text(
+                    "Couldn't mark the notification as read. Try again.",
+                  ),
+                ),
+              );
             }
           },
           child: Padding(

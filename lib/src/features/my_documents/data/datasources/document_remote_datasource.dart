@@ -32,7 +32,7 @@ class DocumentRemoteDataSource {
       throw Exception('File exceeds 5 MB limit');
     }
 
-    final ext = filePath.split('.').last;
+    final ext = documentFileExtension(filePath);
     final timestamp = DateTime.now().millisecondsSinceEpoch;
     final storagePath = documentStoragePath(
       userId: _userId,

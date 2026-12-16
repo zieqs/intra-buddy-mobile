@@ -20,6 +20,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Celebration sounds'), findsOneWidget);
+    expect(find.text('INTRA Session'), findsNothing);
     final toggle = find.byType(SwitchListTile);
     expect(tester.widget<SwitchListTile>(toggle).value, isTrue);
 

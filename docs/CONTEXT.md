@@ -454,11 +454,11 @@ The bottom bar is the custom `BuddyDock`: four tabs (Journey, Logbook, Jobs, Bud
 ### 10.8 Profile
 
 - **Screen:** `ProfileScreen` (ConsumerStatefulWidget)
-- **Provider:** `profileControllerProvider` — `AsyncNotifier<StudentProfile>`
-- **Table:** `users`
-- **UI:** Initials avatar, view/edit toggle with form fields (full name, phone number)
+- **Providers:** `profileControllerProvider` — `AsyncNotifier<StudentProfile>`; `currentEnrollmentProvider` — `FutureProvider<Enrollment?>`
+- **Table:** `users` (plus `semesters` / `student_semesters` via enrollment)
+- **UI:** Initials avatar, grouped personal details (or the inline edit form), read-only **INTRA Session** card (name, date range, coordinator contact/retry actions), then the **My documents** and **Settings** links
 - **Actions:** Edit, Save, Cancel — all inline with no separate navigation
-- **States:** loading, error, data with read-only fields or edit form
+- **States:** loading, error, data with read-only fields or edit form; session card has its own loading/error/empty/data states
 
 ### 10.9 Settings
 

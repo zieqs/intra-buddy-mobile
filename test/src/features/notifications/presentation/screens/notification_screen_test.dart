@@ -17,7 +17,7 @@ class _MockSupabaseClient extends Mock implements SupabaseClient {}
 
 class _FakeRealtimeSource implements NotificationRealtimeSource {
   @override
-  void watch({required void Function() onChange}) {}
+  Future<void> watch({required void Function() onChange}) async {}
 }
 
 class _FakeNotificationRepository implements NotificationRepository {
@@ -26,7 +26,11 @@ class _FakeNotificationRepository implements NotificationRepository {
   List<AppNotification> items;
   final List<AppNotification> archivedItems = [];
   int restoreCalls = 0;
+  int markReadCalls = 0;
+  int markAllCalls = 0;
   bool failRestore = false;
+  bool failMarkRead = false;
+  bool failMarkAll = false;
 
   @override
   Future<Result<List<AppNotification>>> loadNotifications() async =>
@@ -37,10 +41,18 @@ class _FakeNotificationRepository implements NotificationRepository {
       Right(List.of(archivedItems));
 
   @override
-  Future<Result<void>> markAsRead(int id) async => const Right(null);
+  Future<Result<void>> markAsRead(int id) async {
+    markReadCalls++;
+    if (failMarkRead) return const Left(ServerFailure('offline'));
+    return const Right(null);
+  }
 
   @override
-  Future<Result<void>> markAllAsRead() async => const Right(null);
+  Future<Result<void>> markAllAsRead() async {
+    markAllCalls++;
+    if (failMarkAll) return const Left(ServerFailure('offline'));
+    return const Right(null);
+  }
 
   @override
   Future<Result<int>> archiveReadNotifications() async => const Right(0);
@@ -105,6 +117,40 @@ void main() {
     await pumpScreen(tester);
 
     expect(find.text('New'), findsNothing);
+  });
+
+  testWidgets('reports a failed mark-all-read and rolls back the label', (
+    tester,
+  ) async {
+    await pumpScreen(tester, isRead: false);
+    repo.failMarkAll = true;
+
+    await tester.tap(find.text('Mark all read'));
+    await tester.pumpAndSettle();
+
+    expect(repo.markAllCalls, 1);
+    expect(
+      find.text("Couldn't mark notifications as read. Try again."),
+      findsOneWidget,
+    );
+    expect(find.text('New'), findsOneWidget);
+  });
+
+  testWidgets('reports a failed mark-read and keeps the unread label', (
+    tester,
+  ) async {
+    await pumpScreen(tester, isRead: false);
+    repo.failMarkRead = true;
+
+    await tester.tap(find.text('Briefing'));
+    await tester.pumpAndSettle();
+
+    expect(repo.markReadCalls, 1);
+    expect(
+      find.text("Couldn't mark the notification as read. Try again."),
+      findsOneWidget,
+    );
+    expect(find.text('New'), findsOneWidget);
   });
 
   testWidgets('swiping a notification shows an Undo snackbar', (tester) async {

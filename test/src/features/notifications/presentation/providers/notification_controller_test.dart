@@ -94,7 +94,7 @@ class _FakeRealtimeSource implements NotificationRealtimeSource {
   void Function()? onChange;
 
   @override
-  void watch({required void Function() onChange}) {
+  Future<void> watch({required void Function() onChange}) async {
     this.onChange = onChange;
   }
 }
@@ -164,10 +164,11 @@ void main() {
     test('marks only the tapped notification as read', () async {
       await setUpContainer();
 
-      await container
+      final marked = await container
           .read(notificationControllerProvider.notifier)
           .markAsRead(1);
 
+      expect(marked, isTrue);
       final items = container.read(notificationControllerProvider).requireValue;
       expect(items.firstWhere((n) => n.id == 1).isRead, isTrue);
       expect(items.firstWhere((n) => n.id == 2).isRead, isFalse);
@@ -177,10 +178,11 @@ void main() {
     test('does not write again for an already-read notification', () async {
       await setUpContainer();
 
-      await container
+      final marked = await container
           .read(notificationControllerProvider.notifier)
           .markAsRead(3);
 
+      expect(marked, isTrue);
       expect(repo.markedIds, isEmpty);
     });
 
@@ -188,10 +190,11 @@ void main() {
       await setUpContainer();
       repo.failWrites = true;
 
-      await container
+      final marked = await container
           .read(notificationControllerProvider.notifier)
           .markAsRead(1);
 
+      expect(marked, isFalse);
       final items = container.read(notificationControllerProvider).requireValue;
       expect(items.firstWhere((n) => n.id == 1).isRead, isFalse);
       expect(container.read(unreadNotificationCountProvider), 2);
@@ -202,10 +205,11 @@ void main() {
     test('marks every notification as read', () async {
       await setUpContainer();
 
-      await container
+      final marked = await container
           .read(notificationControllerProvider.notifier)
           .markAllAsRead();
 
+      expect(marked, isTrue);
       expect(repo.markAllCalls, 1);
       expect(container.read(unreadNotificationCountProvider), 0);
     });
@@ -214,10 +218,11 @@ void main() {
       await setUpContainer();
       repo.failWrites = true;
 
-      await container
+      final marked = await container
           .read(notificationControllerProvider.notifier)
           .markAllAsRead();
 
+      expect(marked, isFalse);
       expect(container.read(unreadNotificationCountProvider), 2);
     });
   });
@@ -375,6 +380,7 @@ void main() {
       authEvents.add(const AuthState(AuthChangeEvent.signedOut, null));
       await Future<void>.delayed(Duration.zero);
       await container.pump();
+      await container.read(notificationControllerProvider.future);
 
       expect(repo.loadCalls, 2);
     });

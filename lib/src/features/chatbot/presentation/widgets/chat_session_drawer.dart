@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../app/theme/app_colors.dart';
+import '../../../../app/ui/empty_state.dart';
 import '../providers/chat_controller.dart';
 
 class ChatSessionDrawer extends ConsumerStatefulWidget {
@@ -197,8 +198,16 @@ class _ChatSessionDrawerState extends ConsumerState<ChatSessionDrawer> {
             Expanded(
               child: sessionsState.when(
                 loading: () => const Center(child: CircularProgressIndicator()),
-                error: (error, _) =>
-                    const Center(child: Text('Failed to load sessions')),
+                error: (error, _) => Center(
+                  child: SingleChildScrollView(
+                    child: EmptyState(
+                      headline: "Couldn't load sessions",
+                      body: 'Check your connection and try again.',
+                      actionLabel: 'Try again',
+                      onAction: () => ref.invalidate(sessionsProvider),
+                    ),
+                  ),
+                ),
                 data: (sessions) {
                   final filtered = _searchQuery.isEmpty
                       ? sessions

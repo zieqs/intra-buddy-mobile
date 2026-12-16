@@ -1,4 +1,5 @@
 import 'package:json_annotation/json_annotation.dart';
+import '../../../../core/utils/json_parse.dart';
 import '../../domain/entities/document_item.dart';
 
 part 'document_model.g.dart';
@@ -16,7 +17,7 @@ class DocumentModel {
   @JsonKey(name: 'file_type')
   final String? fileType;
 
-  @JsonKey(name: 'uploaded_at')
+  @JsonKey(name: 'uploaded_at', fromJson: parseJsonDateTime)
   final DateTime uploadedAt;
 
   final String? notes;

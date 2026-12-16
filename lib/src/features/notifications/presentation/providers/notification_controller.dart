@@ -49,7 +49,9 @@ class NotificationController extends AsyncNotifier<List<AppNotification>> {
     ref.watch(authUserIdProvider);
 
     // Live updates: new broadcasts, reads from another device, deletions.
-    ref.watch(notificationRealtimeProvider).watch(onChange: _refreshFromServer);
+    await ref
+        .watch(notificationRealtimeProvider)
+        .watch(onChange: _refreshFromServer);
 
     final repo = ref.watch(notificationRepositoryProvider);
     final result = await repo.loadNotifications();
@@ -66,12 +68,12 @@ class NotificationController extends AsyncNotifier<List<AppNotification>> {
     result.fold((_) {}, (items) => state = AsyncData(items));
   }
 
-  Future<void> markAsRead(int id) async {
+  Future<bool> markAsRead(int id) async {
     final current = state.value;
-    if (current == null) return;
+    if (current == null) return false;
 
     final matches = current.where((n) => n.id == id);
-    if (matches.isEmpty || matches.first.isRead) return;
+    if (matches.isEmpty || matches.first.isRead) return true;
 
     state = AsyncData(
       current.map((n) => n.id == id ? n.copyWith(isRead: true) : n).toList(),
@@ -79,23 +81,36 @@ class NotificationController extends AsyncNotifier<List<AppNotification>> {
 
     final repo = ref.read(notificationRepositoryProvider);
     final result = await repo.markAsRead(id);
-    result.fold(
-      (_) => state = AsyncData(current),
-      (_) => ref.read(dashboardRefreshProvider.notifier).trigger(),
+    return result.fold(
+      (_) {
+        state = AsyncData(current);
+        return false;
+      },
+      (_) {
+        ref.read(dashboardRefreshProvider.notifier).trigger();
+        return true;
+      },
     );
   }
 
-  Future<void> markAllAsRead() async {
+  Future<bool> markAllAsRead() async {
     final current = state.value;
-    if (current == null || current.every((n) => n.isRead)) return;
+    if (current == null) return false;
+    if (current.every((n) => n.isRead)) return true;
 
     state = AsyncData(current.map((n) => n.copyWith(isRead: true)).toList());
 
     final repo = ref.read(notificationRepositoryProvider);
     final result = await repo.markAllAsRead();
-    result.fold(
-      (_) => state = AsyncData(current),
-      (_) => ref.read(dashboardRefreshProvider.notifier).trigger(),
+    return result.fold(
+      (_) {
+        state = AsyncData(current);
+        return false;
+      },
+      (_) {
+        ref.read(dashboardRefreshProvider.notifier).trigger();
+        return true;
+      },
     );
   }
 

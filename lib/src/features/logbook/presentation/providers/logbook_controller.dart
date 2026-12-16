@@ -31,6 +31,16 @@ class LogbookController extends AsyncNotifier<List<LogbookWeek>> {
     return result.fold((failure) => throw failure, (weeks) => weeks);
   }
 
+  /// Reloads the weeks without replacing already-loaded data on failure.
+  Future<bool> refresh() async {
+    final repo = ref.read(logbookRepositoryProvider);
+    final result = await repo.loadWeeks();
+    return result.fold((_) => false, (weeks) {
+      state = AsyncData(weeks);
+      return true;
+    });
+  }
+
   Future<bool> toggleSubmitted(int id, bool submitted) async {
     final current = state.value;
     if (current == null) return false;

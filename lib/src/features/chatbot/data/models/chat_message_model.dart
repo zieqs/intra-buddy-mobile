@@ -1,4 +1,5 @@
 import 'package:json_annotation/json_annotation.dart';
+import '../../../../core/utils/json_parse.dart';
 import '../../domain/entities/chat_message.dart';
 
 part 'chat_message_model.g.dart';
@@ -16,7 +17,7 @@ class ChatMessageModel {
   @JsonKey(name: 'matched_faq_id')
   final int? matchedFaqId;
 
-  @JsonKey(name: 'created_at')
+  @JsonKey(name: 'created_at', fromJson: parseJsonDateTime)
   final DateTime createdAt;
 
   @JsonKey(includeFromJson: false, includeToJson: false)

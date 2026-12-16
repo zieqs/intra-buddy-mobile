@@ -5,7 +5,7 @@ import '../../../../core/services/auth_service.dart';
 abstract class NotificationRealtimeSource {
   /// Starts listening for inserts/updates/deletes affecting the current user.
   /// [onChange] is called whenever the inbox may have changed.
-  void watch({required void Function() onChange});
+  Future<void> watch({required void Function() onChange});
 }
 
 /// Supabase Realtime implementation backed by Postgres Changes on
@@ -21,9 +21,13 @@ class SupabaseNotificationRealtimeSource implements NotificationRealtimeSource {
   RealtimeChannel? _channel;
 
   @override
-  void watch({required void Function() onChange}) {
-    _channel?.unsubscribe();
+  Future<void> watch({required void Function() onChange}) async {
+    final previous = _channel;
     _channel = null;
+    if (previous != null) {
+      await previous.unsubscribe();
+      await supabase.removeChannel(previous);
+    }
 
     final userId = authService.currentUser?.id;
     if (userId == null) return;

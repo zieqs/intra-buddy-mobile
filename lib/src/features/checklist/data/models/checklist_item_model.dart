@@ -14,7 +14,7 @@ class ChecklistItemModel {
   final String title;
   final String? description;
 
-  @JsonKey(name: 'is_completed')
+  @JsonKey(name: 'is_completed', defaultValue: false)
   final bool isCompleted;
 
   @JsonKey(name: 'is_required')
@@ -28,7 +28,7 @@ class ChecklistItemModel {
   @JsonKey(name: 'due_date')
   final DateTime? dueDate;
 
-  @JsonKey(name: 'display_order')
+  @JsonKey(name: 'display_order', defaultValue: 0)
   final int displayOrder;
 
   const ChecklistItemModel({

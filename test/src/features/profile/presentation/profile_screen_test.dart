@@ -8,6 +8,8 @@ import 'package:intra_buddy_mobile_v2/src/features/profile/domain/entities/stude
 import 'package:intra_buddy_mobile_v2/src/features/profile/domain/repositories/profile_repository.dart';
 import 'package:intra_buddy_mobile_v2/src/features/profile/presentation/providers/profile_controller.dart';
 import 'package:intra_buddy_mobile_v2/src/features/profile/presentation/screens/profile_screen.dart';
+import 'package:intra_buddy_mobile_v2/src/features/enrollment/domain/entities/enrollment.dart';
+import 'package:intra_buddy_mobile_v2/src/features/enrollment/presentation/providers/enrollment_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:intra_buddy_mobile_v2/src/core/providers/auth_state_provider.dart';
 
@@ -55,12 +57,30 @@ GoRouter _router() => GoRouter(
   ],
 );
 
-Future<void> _pumpProfile(WidgetTester tester, GoRouter router) async {
+Future<void> _pumpProfile(
+  WidgetTester tester,
+  GoRouter router, {
+  Future<Enrollment?> Function()? loadEnrollment,
+}) async {
+  await tester.binding.setSurfaceSize(const Size(800, 1400));
+  addTearDown(() => tester.binding.setSurfaceSize(null));
   await tester.pumpWidget(
     ProviderScope(
+      retry: (retryCount, error) => null,
       overrides: [
         authUserIdProvider.overrideWithValue('student-1'),
         profileRepositoryProvider.overrideWithValue(_FakeProfileRepository()),
+        currentEnrollmentProvider.overrideWith(
+          (ref) async => loadEnrollment == null
+              ? Enrollment(
+                  semesterId: 1,
+                  name: 'INTRA Session 1 2026/2027',
+                  startDate: DateTime(2026, 11, 1),
+                  endDate: DateTime(2027, 2, 7),
+                  isActive: true,
+                )
+              : await loadEnrollment(),
+        ),
       ],
       child: MaterialApp.router(routerConfig: router),
     ),
@@ -71,6 +91,59 @@ Future<void> _pumpProfile(WidgetTester tester, GoRouter router) async {
 void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({});
+  });
+
+  testWidgets('shows the enrolled INTRA session', (tester) async {
+    final router = _router();
+    addTearDown(router.dispose);
+    await _pumpProfile(tester, router);
+
+    expect(find.text('INTRA Session'), findsOneWidget);
+    expect(find.text('INTRA Session 1 2026/2027'), findsOneWidget);
+  });
+
+  testWidgets('orders personal details before session and links', (
+    tester,
+  ) async {
+    final router = _router();
+    addTearDown(router.dispose);
+    await _pumpProfile(tester, router);
+
+    final detailsY = tester.getTopLeft(find.text('Full Name')).dy;
+    final sessionY = tester.getTopLeft(find.text('INTRA Session')).dy;
+    final documentsY = tester.getTopLeft(find.text('My documents')).dy;
+
+    expect(detailsY, lessThan(sessionY));
+    expect(sessionY, lessThan(documentsY));
+  });
+
+  testWidgets('retries when the INTRA session fails to load', (tester) async {
+    final router = _router();
+    addTearDown(router.dispose);
+    var loads = 0;
+    await _pumpProfile(
+      tester,
+      router,
+      loadEnrollment: () async {
+        loads++;
+        if (loads == 1) throw const ServerFailure('offline');
+        return Enrollment(
+          semesterId: 1,
+          name: 'INTRA Session 1 2026/2027',
+          startDate: DateTime(2026, 11, 1),
+          endDate: DateTime(2027, 2, 7),
+          isActive: true,
+        );
+      },
+    );
+
+    expect(find.text("Couldn't load your session"), findsOneWidget);
+    await tester.tap(find.byTooltip('Retry'));
+    await tester.pumpAndSettle();
+
+    expect(loads, 2);
+    expect(find.text('INTRA Session 1 2026/2027'), findsOneWidget);
+    expect(find.text("Couldn't load your session"), findsNothing);
   });
 
   testWidgets('opens the document library from the profile', (tester) async {

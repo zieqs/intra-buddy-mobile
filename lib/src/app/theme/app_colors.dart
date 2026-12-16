@@ -12,7 +12,7 @@ class AppColors {
   static const ice = Color(0xFFE7F0FF);
   static const blue = Color(0xFF2563EB);
   static const blueDeep = Color(0xFF1D4ED8);
-  static const sky = Color(0xFF60A5FA);
+  static const sky = Color(0xFF2B6FD6);
   static const ink = Color(0xFF0F2A4A);
   static const muted = Color(0xFF5C6F86);
   static const line = Color(0xFFDCE8FF);
@@ -21,8 +21,8 @@ class AppColors {
   static const sunDeep = Color(0xFFD99A16);
   static const sunText = Color(0xFF5C4300);
   static const flame = Color(0xFFFFB020);
-  static const alert = Color(0xFFE5484D);
-  static const alertWash = Color(0x1AE5484D);
+  static const alert = Color(0xFFC62828);
+  static const alertWash = Color(0x1AC62828);
   static const blueWash = Color(0x1A2563EB);
   static const sunWash = Color(0x1AFFC53D);
 

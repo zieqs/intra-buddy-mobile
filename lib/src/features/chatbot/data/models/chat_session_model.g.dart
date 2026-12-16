@@ -10,8 +10,8 @@ ChatSessionModel _$ChatSessionModelFromJson(Map<String, dynamic> json) =>
     ChatSessionModel(
       id: json['id'] as String,
       title: json['title'] as String?,
-      createdAt: DateTime.parse(json['created_at'] as String),
-      updatedAt: DateTime.parse(json['updated_at'] as String),
+      createdAt: parseJsonDateTime(json['created_at']),
+      updatedAt: parseJsonDateTime(json['updated_at']),
     );
 
 Map<String, dynamic> _$ChatSessionModelToJson(ChatSessionModel instance) =>

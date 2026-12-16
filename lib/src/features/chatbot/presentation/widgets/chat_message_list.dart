@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../app/theme/app_colors.dart';
 import '../../../../app/ui/brand_mark.dart';
+import '../../../../app/ui/empty_state.dart';
 import '../../domain/entities/chat_message.dart';
 import '../providers/chat_controller.dart';
 import 'chat_message_bubble.dart';
@@ -108,16 +109,13 @@ class _ChatMessageListState extends ConsumerState<ChatMessageList> {
     return messagesAsync.when(
       loading: () => const Center(child: CircularProgressIndicator()),
       error: (error, _) => Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            const Icon(Icons.error_outline, size: 48, color: AppColors.error),
-            const SizedBox(height: 16),
-            Text(
-              'Failed to load messages',
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-          ],
+        child: SingleChildScrollView(
+          child: EmptyState(
+            headline: "Couldn't load messages",
+            body: 'Check your connection and try again.',
+            actionLabel: 'Try again',
+            onAction: () => ref.invalidate(messagesProvider(widget.sessionId)),
+          ),
         ),
       ),
       data: (messages) {

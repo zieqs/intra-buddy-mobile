@@ -53,7 +53,7 @@ feature/
 flutter pub get
 
 # Generate JSON serialization code
-dart run build_runner build --delete-conflicting-outputs
+dart run build_runner build
 
 # Configure environment
 cp .env.example .env
