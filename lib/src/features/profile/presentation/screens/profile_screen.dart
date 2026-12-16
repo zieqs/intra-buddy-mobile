@@ -105,176 +105,203 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       body: profileState.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (error, _) => Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              const Icon(Icons.error_outline, size: 48, color: AppColors.error),
-              const SizedBox(height: 16),
-              Text(
-                'Failed to load profile',
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-              const SizedBox(height: 8),
-              TextButton(
-                onPressed: () => ref.invalidate(profileControllerProvider),
-                child: const Text('Retry'),
-              ),
-            ],
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const Icon(
+                  Icons.error_outline,
+                  size: 48,
+                  color: AppColors.error,
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  'Failed to load profile',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+                const SizedBox(height: 8),
+                TextButton(
+                  onPressed: () => ref.invalidate(profileControllerProvider),
+                  child: const Text('Try again'),
+                ),
+              ],
+            ),
           ),
         ),
         data: (profile) {
-          return ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
-              Center(
-                child: CircleAvatar(
-                  radius: 48,
-                  backgroundColor: context.primaryContainer,
-                  child: Text(
-                    _initials(profile.fullName),
-                    style: Theme.of(context).textTheme.headlineLarge?.copyWith(
-                      color: AppColors.primary,
+          return RefreshIndicator(
+            onRefresh: _refresh,
+            child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.all(16),
+              children: [
+                Center(
+                  child: CircleAvatar(
+                    radius: 48,
+                    backgroundColor: context.primaryContainer,
+                    child: Text(
+                      _initials(profile.fullName),
+                      style: Theme.of(context).textTheme.headlineLarge
+                          ?.copyWith(color: AppColors.primary),
                     ),
                   ),
                 ),
-              ),
-              const SizedBox(height: 24),
-              if (_isEditing)
-                Form(
-                  key: _formKey,
-                  child: Column(
-                    children: [
-                      TextFormField(
-                        controller: _nameCtrl,
-                        decoration: const InputDecoration(
-                          labelText: 'Full Name',
-                          prefixIcon: Icon(Icons.person_outlined),
+                const SizedBox(height: 24),
+                if (_isEditing)
+                  Form(
+                    key: _formKey,
+                    child: Column(
+                      children: [
+                        TextFormField(
+                          controller: _nameCtrl,
+                          decoration: const InputDecoration(
+                            labelText: 'Full Name',
+                            prefixIcon: Icon(Icons.person_outlined),
+                          ),
+                          validator: (v) => v == null || v.trim().isEmpty
+                              ? 'Enter your full name'
+                              : null,
                         ),
-                        validator: (v) => v == null || v.trim().isEmpty
-                            ? 'Enter your full name'
-                            : null,
-                      ),
-                      const SizedBox(height: 16),
-                      TextFormField(
-                        controller: _phoneCtrl,
-                        keyboardType: TextInputType.phone,
-                        decoration: const InputDecoration(
-                          labelText: 'Phone Number',
-                          prefixIcon: Icon(Icons.phone_outlined),
+                        const SizedBox(height: 16),
+                        TextFormField(
+                          controller: _phoneCtrl,
+                          keyboardType: TextInputType.phone,
+                          decoration: const InputDecoration(
+                            labelText: 'Phone Number',
+                            prefixIcon: Icon(Icons.phone_outlined),
+                          ),
+                          validator: (value) {
+                            final phone = value?.trim() ?? '';
+                            if (phone.isEmpty) return null;
+                            final digits = phone.replaceAll(
+                              RegExp(r'[\s\-\(\)]'),
+                              '',
+                            );
+                            return RegExp(r'^\d{9,12}$').hasMatch(digits)
+                                ? null
+                                : 'Enter 9–12 digits';
+                          },
                         ),
-                        validator: (value) {
-                          final phone = value?.trim() ?? '';
-                          if (phone.isEmpty) return null;
-                          final digits = phone.replaceAll(
-                            RegExp(r'[\s\-\(\)]'),
-                            '',
-                          );
-                          return RegExp(r'^\d{9,12}$').hasMatch(digits)
-                              ? null
-                              : 'Enter 9–12 digits';
-                        },
-                      ),
-                    ],
+                      ],
+                    ),
+                  )
+                else
+                  Card(
+                    margin: const EdgeInsets.only(bottom: 8),
+                    child: Column(
+                      children: [
+                        _profileField(
+                          context: context,
+                          label: 'Full Name',
+                          value: profile.fullName,
+                          icon: Icons.person_outlined,
+                        ),
+                        const Divider(height: 1, indent: 16, endIndent: 16),
+                        _profileField(
+                          context: context,
+                          label: 'Email',
+                          value: profile.email,
+                          icon: Icons.email_outlined,
+                        ),
+                        const Divider(height: 1, indent: 16, endIndent: 16),
+                        _profileField(
+                          context: context,
+                          label: 'Student ID',
+                          value: profile.studentId ?? 'Not set',
+                          icon: Icons.badge_outlined,
+                        ),
+                        const Divider(height: 1, indent: 16, endIndent: 16),
+                        _profileField(
+                          context: context,
+                          label: 'Phone Number',
+                          value: profile.phoneNumber ?? 'Not set',
+                          icon: Icons.phone_outlined,
+                        ),
+                      ],
+                    ),
                   ),
-                )
-              else
+                const SizedBox(height: 8),
+                enrollment.when(
+                  loading: () => const SemesterCard(loading: true),
+                  error: (error, _) => SemesterCard(
+                    error: true,
+                    caption: 'Check your connection and try again.',
+                    onRetry: () => ref.invalidate(currentEnrollmentProvider),
+                    onContact: contact == null
+                        ? null
+                        : () => launchUrl(
+                            contact,
+                            mode: LaunchMode.externalApplication,
+                          ),
+                  ),
+                  data: (value) => SemesterCard(
+                    enrollment: value,
+                    caption: value == null
+                        ? 'Ask your coordinator to enroll you in your INTRA session.'
+                        : 'Not your session? Contact your coordinator.',
+                    onContact: contact == null
+                        ? null
+                        : () => launchUrl(
+                            contact,
+                            mode: LaunchMode.externalApplication,
+                          ),
+                  ),
+                ),
+                const SizedBox(height: 8),
                 Card(
                   margin: const EdgeInsets.only(bottom: 8),
                   child: Column(
                     children: [
-                      _profileField(
-                        context: context,
-                        label: 'Full Name',
-                        value: profile.fullName,
-                        icon: Icons.person_outlined,
+                      ListTile(
+                        leading: const Icon(
+                          Icons.folder_outlined,
+                          color: AppColors.primary,
+                        ),
+                        title: const Text('My documents'),
+                        subtitle: const Text('Offers, forms and files'),
+                        trailing: const Icon(Icons.chevron_right_rounded),
+                        onTap: () => context.push('/my-documents'),
                       ),
                       const Divider(height: 1, indent: 16, endIndent: 16),
-                      _profileField(
-                        context: context,
-                        label: 'Email',
-                        value: profile.email,
-                        icon: Icons.email_outlined,
-                      ),
-                      const Divider(height: 1, indent: 16, endIndent: 16),
-                      _profileField(
-                        context: context,
-                        label: 'Student ID',
-                        value: profile.studentId ?? 'Not set',
-                        icon: Icons.badge_outlined,
-                      ),
-                      const Divider(height: 1, indent: 16, endIndent: 16),
-                      _profileField(
-                        context: context,
-                        label: 'Phone Number',
-                        value: profile.phoneNumber ?? 'Not set',
-                        icon: Icons.phone_outlined,
+                      ListTile(
+                        leading: const Icon(
+                          Icons.settings_outlined,
+                          color: AppColors.primary,
+                        ),
+                        title: const Text('Settings'),
+                        subtitle: const Text(
+                          'Notifications, sign out and app info',
+                        ),
+                        trailing: const Icon(Icons.chevron_right_rounded),
+                        onTap: () => context.push('/settings'),
                       ),
                     ],
                   ),
                 ),
-              const SizedBox(height: 8),
-              enrollment.when(
-                loading: () => const SemesterCard(loading: true),
-                error: (error, _) => SemesterCard(
-                  error: true,
-                  caption: 'Check your connection and try again.',
-                  onRetry: () => ref.invalidate(currentEnrollmentProvider),
-                  onContact: contact == null
-                      ? null
-                      : () => launchUrl(
-                          contact,
-                          mode: LaunchMode.externalApplication,
-                        ),
-                ),
-                data: (value) => SemesterCard(
-                  enrollment: value,
-                  caption: value == null
-                      ? 'Ask your coordinator to enroll you in your INTRA session.'
-                      : 'Not your session? Contact your coordinator.',
-                  onContact: contact == null
-                      ? null
-                      : () => launchUrl(
-                          contact,
-                          mode: LaunchMode.externalApplication,
-                        ),
-                ),
-              ),
-              const SizedBox(height: 8),
-              Card(
-                margin: const EdgeInsets.only(bottom: 8),
-                child: Column(
-                  children: [
-                    ListTile(
-                      leading: const Icon(
-                        Icons.folder_outlined,
-                        color: AppColors.primary,
-                      ),
-                      title: const Text('My documents'),
-                      subtitle: const Text('Offers, forms and files'),
-                      trailing: const Icon(Icons.chevron_right_rounded),
-                      onTap: () => context.push('/my-documents'),
-                    ),
-                    const Divider(height: 1, indent: 16, endIndent: 16),
-                    ListTile(
-                      leading: const Icon(
-                        Icons.settings_outlined,
-                        color: AppColors.primary,
-                      ),
-                      title: const Text('Settings'),
-                      subtitle: const Text(
-                        'Notifications, sign out and app info',
-                      ),
-                      trailing: const Icon(Icons.chevron_right_rounded),
-                      onTap: () => context.push('/settings'),
-                    ),
-                  ],
-                ),
-              ),
-            ],
+              ],
+            ),
           );
         },
       ),
     );
+  }
+
+  Future<void> _refresh() async {
+    final messenger = ScaffoldMessenger.of(context);
+    ref.invalidate(currentEnrollmentProvider);
+    final refreshed = await ref
+        .read(profileControllerProvider.notifier)
+        .refresh();
+    if (!mounted) return;
+    if (!refreshed) {
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text(
+            "Couldn't refresh your profile. Check your connection.",
+          ),
+        ),
+      );
+    }
   }
 
   String _initials(String name) {

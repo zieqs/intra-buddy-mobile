@@ -9,6 +9,8 @@ import 'package:intra_buddy_mobile_v2/src/core/providers/auth_state_provider.dar
 
 class _FakeProfileRepository implements ProfileRepository {
   bool failWrites = false;
+  bool failLoads = false;
+  int loadCalls = 0;
 
   StudentProfile profile = const StudentProfile(
     id: 'u1',
@@ -18,7 +20,11 @@ class _FakeProfileRepository implements ProfileRepository {
   );
 
   @override
-  Future<Result<StudentProfile>> loadProfile() async => Right(profile);
+  Future<Result<StudentProfile>> loadProfile() async {
+    loadCalls++;
+    if (failLoads) return const Left(ServerFailure('offline'));
+    return Right(profile);
+  }
 
   @override
   Future<Result<StudentProfile>> updateProfile({
@@ -73,6 +79,21 @@ void main() {
 
     expect(saved, isFalse);
     // A failed save must not replace the loaded profile with an error screen.
+    expect(container.read(profileControllerProvider).hasError, isFalse);
+    expect(
+      container.read(profileControllerProvider).value?.fullName,
+      'Original Name',
+    );
+  });
+
+  test('refresh reports failure and keeps the loaded profile', () async {
+    repo.failLoads = true;
+
+    final refreshed = await container
+        .read(profileControllerProvider.notifier)
+        .refresh();
+
+    expect(refreshed, isFalse);
     expect(container.read(profileControllerProvider).hasError, isFalse);
     expect(
       container.read(profileControllerProvider).value?.fullName,

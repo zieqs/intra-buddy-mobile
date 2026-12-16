@@ -59,11 +59,15 @@ class _HomeViewState extends State<HomeView> {
       if (!mounted) return;
       final nodeContext = _focusKey.currentContext;
       if (nodeContext == null) return;
+      final reduceMotion =
+          MediaQuery.maybeOf(context)?.disableAnimations ?? false;
 
       Scrollable.ensureVisible(
         nodeContext,
         alignment: 0.02,
-        duration: const Duration(milliseconds: 320),
+        duration: reduceMotion
+            ? Duration.zero
+            : const Duration(milliseconds: 320),
         curve: Curves.easeOutCubic,
       );
     });

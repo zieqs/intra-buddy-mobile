@@ -153,6 +153,19 @@ void main() {
     expect(find.text('New'), findsOneWidget);
   });
 
+  testWidgets('archives from the options menu with Undo', (tester) async {
+    await pumpScreen(tester);
+
+    await tester.tap(find.byTooltip('Notification options'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Archive'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Briefing'), findsNothing);
+    expect(find.text('Notification archived'), findsOneWidget);
+    expect(find.text('Undo'), findsOneWidget);
+  });
+
   testWidgets('swiping a notification shows an Undo snackbar', (tester) async {
     await pumpScreen(tester);
 

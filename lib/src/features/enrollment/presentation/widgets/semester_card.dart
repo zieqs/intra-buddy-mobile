@@ -71,9 +71,11 @@ class SemesterCard extends StatelessWidget {
                               child: CircularProgressIndicator(strokeWidth: 2),
                             ),
                             const SizedBox(width: 8),
-                            Text(
-                              'Checking your session…',
-                              style: Theme.of(context).textTheme.titleMedium,
+                            Flexible(
+                              child: Text(
+                                'Checking your session…',
+                                style: Theme.of(context).textTheme.titleMedium,
+                              ),
                             ),
                           ],
                         )

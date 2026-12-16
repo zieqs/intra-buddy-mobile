@@ -59,13 +59,17 @@ class NotificationController extends AsyncNotifier<List<AppNotification>> {
   }
 
   /// Pulls the latest inbox without flashing a loading state, so the badge and
-  /// list update in place when Realtime fires.
-  Future<void> _refreshFromServer() async {
+  /// list update in place when Realtime fires. Returns false on failure so
+  /// pull-to-refresh can report it without wiping the current list.
+  Future<bool> _refreshFromServer() async {
     final result = await ref
         .read(notificationRepositoryProvider)
         .loadNotifications();
-    if (!ref.mounted) return;
-    result.fold((_) {}, (items) => state = AsyncData(items));
+    if (!ref.mounted) return false;
+    return result.fold((_) => false, (items) {
+      state = AsyncData(items);
+      return true;
+    });
   }
 
   Future<bool> markAsRead(int id) async {
@@ -139,7 +143,7 @@ class NotificationController extends AsyncNotifier<List<AppNotification>> {
   }
 
   /// Re-reads the inbox without flashing a loading state.
-  Future<void> refresh() => _refreshFromServer();
+  Future<bool> refresh() => _refreshFromServer();
 
   /// Undoes an archive: clears `archived_at` and reloads the inbox so the
   /// message (and badge) come back. Returns false on failure.
@@ -180,6 +184,17 @@ class ArchivedNotificationsController
         .watch(notificationRepositoryProvider)
         .loadArchivedNotifications();
     return result.fold((failure) => throw failure, (items) => items);
+  }
+
+  /// Reloads the archive without replacing loaded items on failure.
+  Future<bool> refresh() async {
+    final result = await ref
+        .read(notificationRepositoryProvider)
+        .loadArchivedNotifications();
+    return result.fold((_) => false, (items) {
+      state = AsyncData(items);
+      return true;
+    });
   }
 
   /// Moves a notification back into the active inbox.

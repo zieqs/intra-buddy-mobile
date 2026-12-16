@@ -40,4 +40,14 @@ class ProfileController extends AsyncNotifier<StudentProfile> {
       return true;
     });
   }
+
+  /// Reloads the profile without replacing loaded data on failure.
+  Future<bool> refresh() async {
+    final repo = ref.read(profileRepositoryProvider);
+    final result = await repo.loadProfile();
+    return result.fold((_) => false, (profile) {
+      state = AsyncData(profile);
+      return true;
+    });
+  }
 }

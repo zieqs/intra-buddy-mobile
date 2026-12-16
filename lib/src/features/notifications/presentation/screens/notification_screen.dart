@@ -72,79 +72,117 @@ class NotificationScreen extends ConsumerWidget {
             ),
         ],
       ),
-      body: notifState.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, _) => Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              const Icon(Icons.error_outline, size: 48, color: AppColors.error),
-              const SizedBox(height: 16),
-              Text(
-                'Failed to load notifications',
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-              const SizedBox(height: 8),
-              TextButton(
-                onPressed: () => ref.invalidate(notificationControllerProvider),
-                child: const Text('Retry'),
-              ),
-            ],
-          ),
-        ),
-        data: (items) {
-          if (items.isEmpty) {
-            return Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(
-                    Icons.notifications_outlined,
-                    size: 64,
-                    color: context.muted,
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    'No notifications',
-                    style: Theme.of(context).textTheme.titleLarge,
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    "You're all caught up!",
-                    style: Theme.of(
-                      context,
-                    ).textTheme.bodyMedium?.copyWith(color: context.muted),
-                  ),
-                ],
-              ),
-            );
-          }
-
-          final grouped = _groupNotifications(items);
-
-          return ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
-              for (final group in grouped) ...[
-                if (grouped.indexOf(group) > 0) const SizedBox(height: 8),
+      body: RefreshIndicator(
+        onRefresh: () => _refresh(context, ref),
+        child: notifState.when(
+          loading: () =>
+              _scrollableFill(const Center(child: CircularProgressIndicator())),
+          error: (error, _) => _scrollableFill(
+            Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(
+                  Icons.error_outline,
+                  size: 48,
+                  color: AppColors.error,
+                ),
+                const SizedBox(height: 16),
                 Text(
-                  group.label,
-                  style: Theme.of(
-                    context,
-                  ).textTheme.titleMedium?.copyWith(color: context.muted),
+                  'Failed to load notifications',
+                  style: Theme.of(context).textTheme.titleMedium,
                 ),
                 const SizedBox(height: 8),
-                ...group.items.map(
-                  (item) => _NotificationCard(
-                    notification: item,
-                    isFirst: group.items.first == item,
-                    onArchived: () => _handleArchived(context, ref, item),
-                  ),
+                TextButton(
+                  onPressed: () =>
+                      ref.invalidate(notificationControllerProvider),
+                  child: const Text('Try again'),
                 ),
               ],
-            ],
-          );
-        },
+            ),
+          ),
+          data: (items) {
+            if (items.isEmpty) {
+              return _scrollableFill(
+                Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.notifications_outlined,
+                      size: 64,
+                      color: context.muted,
+                    ),
+                    const SizedBox(height: 16),
+                    Text(
+                      'No notifications',
+                      style: Theme.of(context).textTheme.titleLarge,
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      "You're all caught up!",
+                      style: Theme.of(
+                        context,
+                      ).textTheme.bodyMedium?.copyWith(color: context.muted),
+                    ),
+                  ],
+                ),
+              );
+            }
+
+            final grouped = _groupNotifications(items);
+
+            return ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.all(16),
+              children: [
+                for (final group in grouped) ...[
+                  if (grouped.indexOf(group) > 0) const SizedBox(height: 8),
+                  Text(
+                    group.label,
+                    style: Theme.of(
+                      context,
+                    ).textTheme.titleMedium?.copyWith(color: context.muted),
+                  ),
+                  const SizedBox(height: 8),
+                  ...group.items.map(
+                    (item) => _NotificationCard(
+                      notification: item,
+                      isFirst: group.items.first == item,
+                      onArchived: () => _handleArchived(context, ref, item),
+                    ),
+                  ),
+                ],
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  Future<void> _refresh(BuildContext context, WidgetRef ref) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final refreshed = await ref
+        .read(notificationControllerProvider.notifier)
+        .refresh();
+    if (!refreshed) {
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text(
+            "Couldn't refresh notifications. Check your connection.",
+          ),
+        ),
+      );
+    }
+  }
+
+  Widget _scrollableFill(Widget child) {
+    return LayoutBuilder(
+      builder: (context, constraints) => SingleChildScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: constraints.maxHeight),
+          child: Center(child: child),
+        ),
       ),
     );
   }
@@ -413,6 +451,31 @@ class _NotificationCard extends ConsumerWidget {
                       ),
                     ],
                   ),
+                ),
+                PopupMenuButton<String>(
+                  tooltip: 'Notification options',
+                  onSelected: (value) async {
+                    if (value != 'archive') return;
+                    final messenger = ScaffoldMessenger.of(context);
+                    final archived = await ref
+                        .read(notificationControllerProvider.notifier)
+                        .archiveNotification(notification.id);
+                    if (!archived) {
+                      messenger.showSnackBar(
+                        const SnackBar(
+                          content: Text(
+                            'Could not archive the notification. Please try again.',
+                          ),
+                        ),
+                      );
+                      return;
+                    }
+                    if (!context.mounted) return;
+                    onArchived();
+                  },
+                  itemBuilder: (context) => const [
+                    PopupMenuItem(value: 'archive', child: Text('Archive')),
+                  ],
                 ),
               ],
             ),

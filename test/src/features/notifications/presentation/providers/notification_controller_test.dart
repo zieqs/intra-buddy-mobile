@@ -16,6 +16,7 @@ class _FakeNotificationRepository implements NotificationRepository {
 
   List<AppNotification> items;
   bool failWrites = false;
+  bool failLoads = false;
   bool failArchiveOne = false;
   bool failArchiveRead = false;
   int markAllCalls = 0;
@@ -31,6 +32,7 @@ class _FakeNotificationRepository implements NotificationRepository {
   @override
   Future<Result<List<AppNotification>>> loadNotifications() async {
     loadCalls++;
+    if (failLoads) return const Left(ServerFailure('offline'));
     return Right(items);
   }
 
@@ -224,6 +226,24 @@ void main() {
 
       expect(marked, isFalse);
       expect(container.read(unreadNotificationCountProvider), 2);
+    });
+  });
+
+  group('refresh', () {
+    test('reports failure and keeps the loaded list', () async {
+      await setUpContainer();
+      repo.failLoads = true;
+
+      final refreshed = await container
+          .read(notificationControllerProvider.notifier)
+          .refresh();
+
+      expect(refreshed, isFalse);
+      expect(container.read(notificationControllerProvider).hasError, isFalse);
+      expect(
+        container.read(notificationControllerProvider).requireValue,
+        hasLength(3),
+      );
     });
   });
 

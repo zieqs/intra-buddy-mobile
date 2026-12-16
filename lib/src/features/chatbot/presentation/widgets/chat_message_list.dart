@@ -58,11 +58,17 @@ class _ChatMessageListState extends ConsumerState<ChatMessageList> {
     if (!_autoScroll || !_scrollController.hasClients) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (_scrollController.hasClients) {
-        _scrollController.animateTo(
-          _scrollController.position.maxScrollExtent,
-          duration: const Duration(milliseconds: 150),
-          curve: Curves.easeOut,
-        );
+        final reduceMotion =
+            MediaQuery.maybeOf(context)?.disableAnimations ?? false;
+        if (reduceMotion) {
+          _scrollController.jumpTo(_scrollController.position.maxScrollExtent);
+        } else {
+          _scrollController.animateTo(
+            _scrollController.position.maxScrollExtent,
+            duration: const Duration(milliseconds: 150),
+            curve: Curves.easeOut,
+          );
+        }
       }
     });
   }
@@ -241,6 +247,7 @@ class _BlinkingCaret extends StatefulWidget {
 class _BlinkingCaretState extends State<_BlinkingCaret>
     with SingleTickerProviderStateMixin {
   late AnimationController _controller;
+  bool _animating = false;
 
   @override
   void initState() {
@@ -248,7 +255,24 @@ class _BlinkingCaretState extends State<_BlinkingCaret>
     _controller = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 500),
-    )..repeat(reverse: true);
+    );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final reduceMotion =
+        MediaQuery.maybeOf(context)?.disableAnimations ?? false;
+    final shouldAnimate = !reduceMotion;
+    if (shouldAnimate == _animating) return;
+    _animating = shouldAnimate;
+    if (_animating) {
+      _controller.repeat(reverse: true);
+    } else {
+      _controller
+        ..stop()
+        ..value = 1;
+    }
   }
 
   @override
@@ -259,6 +283,9 @@ class _BlinkingCaretState extends State<_BlinkingCaret>
 
   @override
   Widget build(BuildContext context) {
+    if (!_animating) {
+      return Container(width: 1.5, height: 16, color: AppColors.primary);
+    }
     return FadeTransition(
       opacity: _controller,
       child: Container(width: 1.5, height: 16, color: AppColors.primary),
@@ -280,7 +307,7 @@ class _EmptyState extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Center(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
