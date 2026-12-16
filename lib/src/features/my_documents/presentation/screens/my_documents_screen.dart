@@ -444,7 +444,8 @@ class _DocumentCard extends ConsumerWidget {
       'Nov',
       'Dec',
     ];
-    return '${date.day} ${months[date.month - 1]} ${date.year}';
+    final local = date.toLocal();
+    return '${local.day} ${months[local.month - 1]} ${local.year}';
   }
 }
 

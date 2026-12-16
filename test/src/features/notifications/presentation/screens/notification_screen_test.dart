@@ -88,10 +88,14 @@ AppNotification _notification(int id, String title, {bool isRead = true}) =>
 void main() {
   late _FakeNotificationRepository repo;
 
-  Future<void> pumpScreen(WidgetTester tester, {bool isRead = true}) async {
-    repo = _FakeNotificationRepository([
-      _notification(1, 'Briefing', isRead: isRead),
-    ]);
+  Future<void> pumpScreen(
+    WidgetTester tester, {
+    bool isRead = true,
+    List<AppNotification>? items,
+  }) async {
+    repo = _FakeNotificationRepository(
+      items ?? [_notification(1, 'Briefing', isRead: isRead)],
+    );
 
     await tester.pumpWidget(
       ProviderScope(
@@ -111,6 +115,25 @@ void main() {
     await pumpScreen(tester, isRead: false);
 
     expect(find.text('New'), findsOneWidget);
+  });
+
+  testWidgets('groups by the local calendar day', (tester) async {
+    final now = DateTime.now();
+    final localEarlyToday = DateTime(now.year, now.month, now.day, 0, 30);
+    await pumpScreen(
+      tester,
+      items: [
+        AppNotification(
+          id: 1,
+          title: 'Early morning update',
+          body: 'body',
+          isRead: true,
+          createdAt: localEarlyToday.toUtc(),
+        ),
+      ],
+    );
+
+    expect(find.text('Today'), findsOneWidget);
   });
 
   testWidgets('does not label a read notification', (tester) async {

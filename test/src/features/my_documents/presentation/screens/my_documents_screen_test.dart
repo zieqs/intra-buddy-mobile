@@ -61,9 +61,10 @@ void main() {
   Future<_FakeDocumentRepository> pumpScreen(
     WidgetTester tester, {
     bool empty = false,
+    List<DocumentItem>? items,
   }) async {
     final repo = _FakeDocumentRepository(
-      empty ? [] : [_document(1, 'Offer Letter')],
+      items ?? (empty ? [] : [_document(1, 'Offer Letter')]),
     );
 
     await tester.pumpWidget(
@@ -81,6 +82,24 @@ void main() {
     await tester.pumpAndSettle();
     return repo;
   }
+
+  testWidgets('shows the upload date in local time', (tester) async {
+    final localEarly = DateTime(2026, 11, 20, 0, 30);
+    await pumpScreen(
+      tester,
+      items: [
+        DocumentItem(
+          id: 1,
+          itemName: 'Offer Letter',
+          filePath: 'student/offer.pdf',
+          fileType: 'pdf',
+          uploadedAt: localEarly.toUtc(),
+        ),
+      ],
+    );
+
+    expect(find.textContaining('20 Nov 2026'), findsOneWidget);
+  });
 
   testWidgets('pull-to-refresh reloads the list', (tester) async {
     final repo = await pumpScreen(tester);

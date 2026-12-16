@@ -60,7 +60,7 @@ class ChatRemoteDataSource {
     };
     if (matchedFaqId != null) payload['matched_faq_id'] = matchedFaqId;
 
-    final now = DateTime.now().toIso8601String();
+    final now = DateTime.now().toUtc().toIso8601String();
     await supabase
         .from('chat_sessions')
         .update({'updated_at': now})

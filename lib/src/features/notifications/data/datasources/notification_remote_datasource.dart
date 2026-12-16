@@ -55,7 +55,7 @@ class NotificationRemoteDataSource {
   Future<List<Map<String, dynamic>>> archiveReadNotifications() {
     return supabase
         .from('notifications')
-        .update({'archived_at': DateTime.now().toIso8601String()})
+        .update({'archived_at': DateTime.now().toUtc().toIso8601String()})
         .eq('recipient_id', _userId)
         .eq('is_read', true)
         .isFilter('archived_at', null)
@@ -65,7 +65,7 @@ class NotificationRemoteDataSource {
   Future<List<Map<String, dynamic>>> archiveNotification(int id) {
     return supabase
         .from('notifications')
-        .update({'archived_at': DateTime.now().toIso8601String()})
+        .update({'archived_at': DateTime.now().toUtc().toIso8601String()})
         .eq('id', id)
         .eq('recipient_id', _userId)
         .isFilter('archived_at', null)

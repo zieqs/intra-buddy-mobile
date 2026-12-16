@@ -71,6 +71,15 @@ void main() {
     expect(streakFor(weeks, DateTime(2026, 10, 10)), 3);
   });
 
+  test('streak uses the local calendar day for late submissions', () {
+    final due = DateTime(2026, 9, 25);
+    final localNextDay = DateTime(2026, 9, 26, 0, 30);
+    final weeks = [
+      journeyWeek(1, due, submitted: true, submittedAt: localNextDay.toUtc()),
+    ];
+    expect(streakFor(weeks, DateTime(2026, 10, 10)), 0);
+  });
+
   test('a missed week resets the streak', () {
     final weeks = [
       journeyWeek(

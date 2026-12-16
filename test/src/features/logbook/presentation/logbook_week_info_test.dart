@@ -130,6 +130,17 @@ void main() {
     expect(week2.submittedLate, isFalse);
   });
 
+  test('compares the late submission using the local calendar day', () {
+    final due = DateTime(2026, 9, 20);
+    final localNextDay = DateTime(2026, 9, 21, 0, 30);
+    final weeks = [
+      _week(1, due, submitted: true, submittedAt: localNextDay.toUtc()),
+    ];
+
+    final summary = buildLogbookSummary(weeks, now);
+    expect(summary.weeks.single.submittedLate, isTrue);
+  });
+
   test('handles an empty logbook', () {
     final summary = buildLogbookSummary(const [], now);
 

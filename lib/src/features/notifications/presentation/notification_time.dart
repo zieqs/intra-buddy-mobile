@@ -21,5 +21,6 @@ String timeAgo(DateTime date, {DateTime? now}) {
     'Nov',
     'Dec',
   ];
-  return '${date.day} ${months[date.month - 1]}';
+  final local = date.toLocal();
+  return '${local.day} ${months[local.month - 1]}';
 }

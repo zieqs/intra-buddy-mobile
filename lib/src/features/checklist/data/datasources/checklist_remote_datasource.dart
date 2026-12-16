@@ -76,7 +76,9 @@ class ChecklistRemoteDataSource {
         .from('student_checklists')
         .update({
           'is_completed': completed,
-          'completed_at': completed ? DateTime.now().toIso8601String() : null,
+          'completed_at': completed
+              ? DateTime.now().toUtc().toIso8601String()
+              : null,
         })
         .eq('id', checklistId)
         .eq('student_id', _userId);

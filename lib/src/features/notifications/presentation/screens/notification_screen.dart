@@ -274,11 +274,8 @@ class NotificationScreen extends ConsumerWidget {
     final earlierItems = <AppNotification>[];
 
     for (final item in items) {
-      final itemDate = DateTime(
-        item.createdAt.year,
-        item.createdAt.month,
-        item.createdAt.day,
-      );
+      final local = item.createdAt.toLocal();
+      final itemDate = DateTime(local.year, local.month, local.day);
       if (itemDate == today) {
         todayItems.add(item);
       } else if (itemDate.isAfter(

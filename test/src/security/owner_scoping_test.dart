@@ -100,6 +100,10 @@ void main() {
     expect(requests[1].url.queryParameters['id'], 'eq.5');
     expect(requests[2].url.queryParameters['id'], 'eq.5');
     expect(requests[3].url.queryParameters['is_read'], 'eq.true');
+    for (final request in requests.skip(2)) {
+      final body = jsonDecode(request.body) as Map<String, dynamic>;
+      expect((body['archived_at'] as String).endsWith('Z'), isTrue);
+    }
   });
 
   test('job mutations scope to the signed-in student', () async {
@@ -113,6 +117,17 @@ void main() {
       expect(hasQuery(request, 'student_id', 'eq.$_userId'), isTrue);
       expect(request.url.queryParameters['id'], 'eq.7');
     }
+    final updateBody = jsonDecode(requests.first.body) as Map<String, dynamic>;
+    expect((updateBody['updated_at'] as String).endsWith('Z'), isTrue);
+  });
+
+  test('job creation uses a local calendar date string', () async {
+    final ds = JobRemoteDataSource(auth, supabase);
+
+    await ds.addApplication(companyName: 'Acme', status: 'Pending');
+
+    final body = jsonDecode(requests.single.body) as Map<String, dynamic>;
+    expect(body['application_date'], matches(RegExp(r'^\d{4}-\d{2}-\d{2}$')));
   });
 
   test('checklist toggle scopes to the signed-in student', () async {
@@ -127,6 +142,8 @@ void main() {
     final request = requests.single;
     expect(hasQuery(request, 'student_id', 'eq.$_userId'), isTrue);
     expect(request.url.queryParameters['id'], 'eq.11');
+    final body = jsonDecode(request.body) as Map<String, dynamic>;
+    expect((body['completed_at'] as String).endsWith('Z'), isTrue);
   });
 
   test('logbook toggle scopes to the signed-in student', () async {
@@ -141,6 +158,8 @@ void main() {
     final request = requests.single;
     expect(hasQuery(request, 'student_id', 'eq.$_userId'), isTrue);
     expect(request.url.queryParameters['id'], 'eq.3');
+    final body = jsonDecode(request.body) as Map<String, dynamic>;
+    expect((body['submitted_at'] as String).endsWith('Z'), isTrue);
   });
 
   test('document rename scopes to the signed-in student', () async {
@@ -176,6 +195,24 @@ void main() {
         (request) =>
             request.url.path.endsWith('/chat_sessions') &&
             hasQuery(request, 'student_id', 'eq.$_userId'),
+      ),
+      isTrue,
+    );
+  });
+
+  test('chat message timestamp uses UTC', () async {
+    final ds = ChatRemoteDataSource(auth, supabase);
+
+    await ds.addMessage(sessionId: 'session-1', role: 'user', content: 'hi');
+
+    final bodies = requests
+        .where(
+          (request) => request.method == 'PATCH' || request.method == 'POST',
+        )
+        .map((request) => jsonDecode(request.body) as Map<String, dynamic>);
+    expect(
+      bodies.any(
+        (body) => (body['updated_at'] as String?)?.endsWith('Z') ?? false,
       ),
       isTrue,
     );

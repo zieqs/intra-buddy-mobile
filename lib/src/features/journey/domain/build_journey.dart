@@ -209,7 +209,7 @@ int streakFor(List<LogbookWeek> weeks, DateTime now) {
     if (expectedWeek != null && week.weekNumber != expectedWeek) break;
 
     final submitted = week.submittedAt;
-    if (submitted != null && _day(submitted).isAfter(end)) break;
+    if (submitted != null && _day(submitted.toLocal()).isAfter(end)) break;
 
     count++;
     expectedWeek = week.weekNumber - 1;

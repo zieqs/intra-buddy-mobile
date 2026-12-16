@@ -358,6 +358,7 @@ class _ChatSessionDrawerState extends ConsumerState<ChatSessionDrawer> {
       return '${diff.inDays}d ago';
     }
 
-    return '${date.day}/${date.month}/${date.year}';
+    final local = date.toLocal();
+    return '${local.day}/${local.month}/${local.year}';
   }
 }

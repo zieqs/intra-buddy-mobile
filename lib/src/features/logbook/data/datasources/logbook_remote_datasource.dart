@@ -74,7 +74,8 @@ class LogbookRemoteDataSource {
         .from('weekly_logbook_tracking')
         .update({
           'is_submitted': submitted,
-          if (submitted) 'submitted_at': DateTime.now().toIso8601String(),
+          if (submitted)
+            'submitted_at': DateTime.now().toUtc().toIso8601String(),
           if (!submitted) 'submitted_at': null,
         })
         .eq('id', id)
