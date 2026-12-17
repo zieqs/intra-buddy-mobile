@@ -25,11 +25,13 @@ void main() {
   late _MockAuthService auth;
   late List<http.Request> requests;
   late SupabaseClient supabase;
+  var emptyWrites = false;
 
   setUp(() {
     auth = _MockAuthService();
     when(() => auth.requireUserId()).thenReturn(_userId);
     requests = [];
+    emptyWrites = false;
 
     supabase = SupabaseClient(
       'https://example.supabase.co',
@@ -63,9 +65,13 @@ void main() {
         }
         if (hasSelect) {
           return http.Response(
-            jsonEncode([
-              {'id': 5},
-            ]),
+            jsonEncode(
+              emptyWrites
+                  ? []
+                  : [
+                      {'id': 5},
+                    ],
+            ),
             200,
             request: request,
             headers: {'content-type': 'application/json'},
@@ -215,6 +221,39 @@ void main() {
         (body) => (body['updated_at'] as String?)?.endsWith('Z') ?? false,
       ),
       isTrue,
+    );
+  });
+
+  test('mutations fail when no row matches the owner scope', () async {
+    emptyWrites = true;
+
+    await expectLater(
+      JobRemoteDataSource(auth, supabase).deleteApplication(7),
+      throwsA(isA<Exception>()),
+    );
+    await expectLater(
+      DocumentRemoteDataSource(auth, supabase).renameDocument(9, 'Offer'),
+      throwsA(isA<Exception>()),
+    );
+    await expectLater(
+      NotificationRemoteDataSource(auth, supabase).markAsRead(5),
+      throwsA(isA<Exception>()),
+    );
+    await expectLater(
+      ChecklistRemoteDataSource(
+        auth,
+        supabase,
+        _MockEnrollmentRepository(),
+      ).toggleItem(11, true),
+      throwsA(isA<Exception>()),
+    );
+    await expectLater(
+      LogbookRemoteDataSource(
+        auth,
+        supabase,
+        _MockEnrollmentRepository(),
+      ).toggleSubmitted(3, true),
+      throwsA(isA<Exception>()),
     );
   });
 

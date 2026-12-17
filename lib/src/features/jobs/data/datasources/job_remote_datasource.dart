@@ -68,10 +68,14 @@ class JobRemoteDataSource {
   }
 
   Future<void> deleteApplication(int id) async {
-    await supabase
+    final deleted = await supabase
         .from('job_applications')
         .delete()
         .eq('id', id)
-        .eq('student_id', _userId);
+        .eq('student_id', _userId)
+        .select('id');
+    if (deleted.isEmpty) {
+      throw Exception('Application not found for the signed-in student');
+    }
   }
 }

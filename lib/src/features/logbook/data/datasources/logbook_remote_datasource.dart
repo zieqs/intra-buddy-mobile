@@ -70,7 +70,7 @@ class LogbookRemoteDataSource {
   }
 
   Future<void> toggleSubmitted(int id, bool submitted) async {
-    await supabase
+    final updated = await supabase
         .from('weekly_logbook_tracking')
         .update({
           'is_submitted': submitted,
@@ -79,6 +79,10 @@ class LogbookRemoteDataSource {
           if (!submitted) 'submitted_at': null,
         })
         .eq('id', id)
-        .eq('student_id', _userId);
+        .eq('student_id', _userId)
+        .select('id');
+    if (updated.isEmpty) {
+      throw Exception('Logbook week not found for the signed-in student');
+    }
   }
 }

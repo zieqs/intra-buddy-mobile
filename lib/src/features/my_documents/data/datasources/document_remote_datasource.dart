@@ -77,11 +77,15 @@ class DocumentRemoteDataSource {
   }
 
   Future<void> renameDocument(int id, String itemName) async {
-    await supabase
+    final renamed = await supabase
         .from('digital_wallet_items')
         .update({'item_name': itemName})
         .eq('id', id)
-        .eq('student_id', _userId);
+        .eq('student_id', _userId)
+        .select('id');
+    if (renamed.isEmpty) {
+      throw Exception('Document not found for the signed-in student');
+    }
   }
 
   Future<void> deleteDocument(int id, String storagePath) async {

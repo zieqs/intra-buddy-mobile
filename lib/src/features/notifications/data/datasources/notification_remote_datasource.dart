@@ -45,11 +45,15 @@ class NotificationRemoteDataSource {
   }
 
   Future<void> markAsRead(int id) async {
-    await supabase
+    final updated = await supabase
         .from('notifications')
         .update({'is_read': true})
         .eq('id', id)
-        .eq('recipient_id', _userId);
+        .eq('recipient_id', _userId)
+        .select('id');
+    if (updated.isEmpty) {
+      throw Exception('Notification not found for the signed-in recipient');
+    }
   }
 
   Future<List<Map<String, dynamic>>> archiveReadNotifications() {

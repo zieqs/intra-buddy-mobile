@@ -53,15 +53,22 @@ class ChecklistRemoteDataSource {
     if (missing.isEmpty) {
       inserted = const [];
     } else {
-      inserted = await supabase.from('student_checklists').insert([
-        for (final template in missing)
-          {
-            'student_id': _userId,
-            'checklist_item_id': template['id'],
-            'is_completed': false,
-            'due_date': template['due_date'],
-          },
-      ]).select();
+      inserted = await supabase
+          .from('student_checklists')
+          .upsert(
+            [
+              for (final template in missing)
+                {
+                  'student_id': _userId,
+                  'checklist_item_id': template['id'],
+                  'is_completed': false,
+                  'due_date': template['due_date'],
+                },
+            ],
+            onConflict: 'student_id,checklist_item_id',
+            ignoreDuplicates: true,
+          )
+          .select();
     }
 
     return mergeChecklistRows(
@@ -72,7 +79,7 @@ class ChecklistRemoteDataSource {
   }
 
   Future<void> toggleItem(int checklistId, bool completed) async {
-    await supabase
+    final updated = await supabase
         .from('student_checklists')
         .update({
           'is_completed': completed,
@@ -81,6 +88,10 @@ class ChecklistRemoteDataSource {
               : null,
         })
         .eq('id', checklistId)
-        .eq('student_id', _userId);
+        .eq('student_id', _userId)
+        .select('id');
+    if (updated.isEmpty) {
+      throw Exception('Checklist item not found for the signed-in student');
+    }
   }
 }
