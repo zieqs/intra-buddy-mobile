@@ -724,13 +724,20 @@ Standard Supabase Auth schema (`auth.users`, `auth.sessions`, `auth.refresh_toke
 
 ### 12.5 Storage
 
-- **Bucket:** `student-documents`
+- **Bucket:** `student-documents` (private, 5 MB limit, allowed common document/image MIME list)
 - **Path pattern (object key):** `{userId}/{timestamp}.{ext}` — bucket name is not included
-- **Access:** authenticated downloads through the Storage API; no signed URLs
+- **Access:** authenticated downloads through the Storage API; no signed URLs; students can view/upload/delete only under their own `{userId}/` prefix, while coordinators and super coordinators can view all documents
 
-- **Bucket:** `broadcast-media` (public)
+- **Bucket:** `broadcast-media` (public, 5 MB image-only limits)
 - **Path pattern:** `broadcast-images/{coordinatorId}/{uuid}.{ext}`
-- **Access:** public URLs, used for broadcast image thumbnails in the notification inbox
+- **Access:** public URLs, used for broadcast image thumbnails in the notification inbox; uploads and deletes require coordinator/super_coordinator roles (upload under own folder; delete own folder or any broadcast image for super_coordinator)
+
+### 12.6 Security policy notes
+
+- `public.users` client INSERT policies only allow inserting one's own row as a `student`; column-level UPDATE grants restrict writable fields to profile columns.
+- `public.notifications` UPDATE grants for `authenticated` are limited to `is_read` and `archived_at`; `anon` write grants are revoked.
+- `is_coordinator()` covers both coordinator roles and pins `search_path`; `get_open_semester()` applies the same end-date rule as the signup trigger; students/anon only read published FAQs.
+- Unused legacy `public.handle_new_user` / `public.handle_new_auth_user` trigger duplicates were removed.
 
 ---
 
@@ -831,7 +838,7 @@ The app uses **Material 3** with a custom light theme.
 5. **Release APK is debug-signed:** fine for sideloading, rejected by Google Play; needs an upload keystore before publishing.
 6. **No integration/E2E tests:** 423 unit and widget tests cover the features, but router + Supabase + storage are never exercised together.
 7. **Document size is not shown:** `digital_wallet_items` has no `file_size` column, so the list shows type and date only. Deferred; would need a schema change plus a backfill.
-8. **Migration history drift:** the live project has 24 applied migrations while the repo has 12 files; the signup role hardening was applied manually and is not recorded in migration history. `supabase db push` is unsafe until a baseline is adopted. See `supabase/README.md`.
+8. **Migration history drift:** the live project has 29 applied migrations while the repo has 15 files (14 web-owned versions absent, 7 older filenames differ); the manual FAQ/role-hardening versions are now recorded, and three 20261217 hardening migrations are tracked, but `supabase db push` is still unsafe and a baseline dump remains pending. See `supabase/README.md`.
 9. **Two deny-all tables:** `coordinator_student_assignments` and `student_management_audit` have RLS enabled with no policies, so only the service role can read them. Decide with the web dashboard whether that is intended.
 10. **`.env` is bundled as a Flutter asset:** only the publishable key lives there, but never add a server secret; it would ship inside the APK.
 11. **AuthService injection is partial:** the class accepts an injected client for tests, but providers still construct it from the Supabase singleton.

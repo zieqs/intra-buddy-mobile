@@ -8,7 +8,7 @@ Snapshot of the project state so a new session can start without re-reading the 
 |---|---|
 | Repo | `intra_buddy_mobile_v2` (student-facing Flutter app) |
 | Branch | `main` |
-| Latest work | Post-UAT hardening (auth error mapping, package-metadata app version, account isolation, chatbot/session fixes, profile blank-name fix, UTC writes/local date rendering, zero-row verification, optimistic-update sequencing, reminders, offline sign-out cleanup, timeout/realtime hardening) |
+| Latest work | Post-UAT hardening (auth error mapping, package-metadata app version, account isolation, chatbot/session fixes, profile blank-name fix, UTC writes/local date rendering, zero-row verification, optimistic-update sequencing, reminders, offline sign-out cleanup, timeout/realtime hardening) plus live DB hardening (storage policies/bucket limits, users insert policies, notifications update grants, coordinator/open-semester/FAQ policies, removed legacy auth trigger stubs, migration history recordings) |
 | Version | `1.0.0+1` |
 | Flutter / Dart | 3.47.8 / 3.13.7 |
 | Xcode | 27.1 (iOS minimum 15.0, Swift Package Manager) — iOS not exercised for UAT |
@@ -83,7 +83,7 @@ Snapshot of the project state so a new session can start without re-reading the 
 4. **Release APK is debug-signed** (sideloading only).
 5. **No integration/E2E tests**; the suite is 423 unit/widget tests.
 6. **Document size is not shown** — no `file_size` column; deferred.
-7. **Database baseline pending**; two tables (`coordinator_student_assignments`, `student_management_audit`) have RLS with no policies; leaked-password protection is disabled.
+7. **Database baseline pending** (live has 29 applied migrations vs 15 repo files; Docker/DB-password dump not run yet); two tables (`coordinator_student_assignments`, `student_management_audit`) have RLS with no policies; leaked-password protection is disabled; server-side email-domain enforcement still needs web-dashboard coordination.
 8. **`.env` ships as a Flutter asset** — it must only ever hold the publishable key.
 9. **iOS is out of scope** for the current UAT round.
 

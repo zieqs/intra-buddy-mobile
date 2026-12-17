@@ -10,11 +10,13 @@ migration history. Do not run `supabase db push` against the linked project
 until the chain is reconciled; it would try to re-apply migrations that have
 already run and create duplicate history entries.
 
-Current state (2026-12-17): the live project has **24 applied migrations**
-while this folder has **12 SQL files**; several web-owned migrations exist
-only in the live history. In addition, `20261216090000_harden_signup_role.sql`
-was applied by hand: the live `private.handle_new_user` matches it, but that
-version is **not recorded** in `supabase_migrations.schema_migrations`.
+Current state (2026-12-17): the live project has **29 applied migrations**
+while this folder has **15 SQL files**; 14 web-owned migrations exist only in
+the live history and 7 older repo filenames still use different timestamps.
+The previously manual migrations `20261121060000_curate_faq_content` and
+`20261216090000_harden_signup_role` were verified live and recorded in
+`supabase_migrations.schema_migrations`; the three 20261217 hardening
+migrations were applied through the migration runner and match the repo.
 
 The live project is the source of truth right now.
 
@@ -41,12 +43,16 @@ The live project is the source of truth right now.
 | 20261118141859 | revoke_anon_dashboard_rpc | yes |
 | 20261121043731 | coordinator_dashboard_overview | no |
 | 20261121051944 | dashboard_logbook_trend | no |
+| 20261121060000 | curate_faq_content | yes |
 | 20261122004555 | dashboard_logbook_week_numbers | no |
 | 20261122021817 | semester_registration_deadline | no |
 | 20261125164921 | student_academic_and_internship_details | no |
 | 20261126141020 | academic_programmes | no |
 | 20261126141920 | complete_academic_profile | no |
-| 20261216090000 | harden_signup_role | yes, applied manually (unrecorded) |
+| 20261216090000 | harden_signup_role | yes |
+| 20261217003703 | harden_storage_policies_and_buckets | yes |
+| 20261217003731 | harden_rls_privileges_and_helpers | yes |
+| 20261217003936 | drop_legacy_signup_trigger_stubs | yes |
 
 ## Security changes already applied
 
@@ -59,18 +65,36 @@ The live project is the source of truth right now.
 
 The signup trigger does not use `public.handle_new_user`; it calls
 `private.handle_new_user`, which is hardened (`search_path = ''`,
-`ON CONFLICT`, registration-open enrollment, forced student role). The public
-`handle_new_user` and `handle_new_auth_user` functions are unused duplicates
-(no triggers reference them) and can be dropped in a cleanup migration.
+`ON CONFLICT`, registration-open enrollment, forced student role). The unused
+public duplicates `public.handle_new_user` and `public.handle_new_auth_user`
+were dropped by `20261217003936`.
 
 **20261216090000** hardens the signup trigger so self-registration always
-creates a `student` and never copies a client-supplied role. It was applied
-live but is not in `schema_migrations`; record it when repairing history.
+creates a `student` and never copies a client-supplied role.
+
+**20261217003703 / 20261217003731 / 20261217003936**:
+
+- `student-documents` bucket enforces 5 MB and a common document/image MIME
+  list; `broadcast-media` uploads/deletes require coordinator/super_coordinator
+  roles and owner folder (or super coordinator) rules; coordinator document
+  viewing includes super coordinators.
+- Client INSERT policies on `public.users` only permit inserting one's own
+  `student` row; `notifications` UPDATE grants for `authenticated` are limited
+  to `is_read` and `archived_at`, and `anon` write grants were removed.
+- `is_coordinator()` includes `super_coordinator` and pins `search_path`;
+  `get_open_semester()` applies the signup trigger's end-date rule;
+  students/anon only read published FAQs.
+- Legacy duplicate signup trigger stubs were dropped.
+
+Remaining auth/domain hardening still needs web-repo coordination: coordinator
+accounts use a non-student domain, so email-domain enforcement needs a trusted
+server-created marker from the dashboard before a signup rejection trigger can
+be applied.
 
 ## Baseline a new environment (recommended)
 
-Requires the Supabase CLI and the project's database password. The CLI may
-also need Docker for `db dump`, depending on its version.
+Requires the Supabase CLI, Docker (used by `db dump`), and the project's
+database password. The baseline snapshot has **not** been captured yet.
 
 ```bash
 supabase login
