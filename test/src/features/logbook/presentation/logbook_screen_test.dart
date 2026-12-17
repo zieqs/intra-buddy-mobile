@@ -226,6 +226,28 @@ void main() {
     },
   );
 
+  testWidgets('still allows marking a week when the journey fails to load', (
+    tester,
+  ) async {
+    final week = LogbookWeek(
+      id: 1,
+      weekNumber: 1,
+      weekEndDate: DateTime.now().add(const Duration(days: 1)),
+      isSubmitted: false,
+    );
+    await _pumpLogbook(
+      tester,
+      week: week,
+      loadJourney: () async => throw Exception('offline'),
+    );
+
+    expect(find.text('Mark submitted'), findsOneWidget);
+    await tester.tap(find.text('Mark submitted'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Mark Week 1 as submitted?'), findsOneWidget);
+  });
+
   testWidgets(
     'does not keep the previous account journey when the new account fails',
     (tester) async {

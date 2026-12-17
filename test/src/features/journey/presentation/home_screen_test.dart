@@ -59,6 +59,38 @@ class _FailingChecklistRepository implements ChecklistRepository {
   ) async => const Left(ServerFailure('offline'));
 }
 
+class _SucceedingChecklistRepository implements ChecklistRepository {
+  @override
+  Future<Result<List<ChecklistItem>>> loadChecklist() async =>
+      const Right<Failure, List<ChecklistItem>>([
+        ChecklistItem(
+          id: 1,
+          checklistItemId: 1,
+          title: 'Attend INTRA briefing',
+          isCompleted: false,
+          isRequired: true,
+          phase: 'before',
+          displayOrder: 0,
+        ),
+      ]);
+
+  @override
+  Future<Result<ChecklistItem>> toggleItem(
+    int checklistId,
+    bool completed,
+  ) async => Right(
+    ChecklistItem(
+      id: checklistId,
+      checklistItemId: 1,
+      title: 'Attend INTRA briefing',
+      isCompleted: completed,
+      isRequired: true,
+      phase: 'before',
+      displayOrder: 0,
+    ),
+  );
+}
+
 void main() {
   testWidgets('shows an error and does not celebrate when a milestone fails', (
     tester,
@@ -116,6 +148,72 @@ void main() {
     expect(find.text("Couldn't update. Try again."), findsOneWidget);
     expect(find.text('Milestone done!'), findsNothing);
   });
+
+  testWidgets(
+    'reports a successful write when the journey refresh afterward fails',
+    (tester) async {
+      final journey = buildJourney(
+        checklist: const [
+          ChecklistItem(
+            id: 1,
+            checklistItemId: 1,
+            title: 'Attend INTRA briefing',
+            isCompleted: false,
+            isRequired: true,
+            phase: 'before',
+            displayOrder: 0,
+          ),
+        ],
+        weeks: const [],
+        semesterStart: DateTime(2026, 9, 18),
+        semesterEnd: DateTime(2027, 1, 31),
+        semesterName: 'INTRA Session 1',
+        now: DateTime(2026, 10, 31),
+      );
+      var journeyLoads = 0;
+
+      await tester.pumpWidget(
+        ProviderScope(
+          retry: (retryCount, error) => null,
+          overrides: [
+            authUserIdProvider.overrideWithValue('student-1'),
+            authControllerProvider.overrideWith(_FakeAuthController.new),
+            checklistRepositoryProvider.overrideWithValue(
+              _SucceedingChecklistRepository(),
+            ),
+            journeyProvider.overrideWith((ref) async {
+              journeyLoads++;
+              if (journeyLoads > 1) throw Exception('offline');
+              return journey;
+            }),
+            unreadNotificationCountProvider.overrideWithValue(0),
+            celebrationFeedbackProvider.overrideWithValue(
+              CelebrationFeedback(playSound: () async {}),
+            ),
+          ],
+          child: MaterialApp(theme: AppTheme.light, home: const HomeScreen()),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Mark done').first);
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(
+          of: find.byType(BottomSheet),
+          matching: find.text('Mark done'),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text("Milestone updated, but the journey couldn't refresh."),
+        findsOneWidget,
+      );
+      expect(find.text("Couldn't update. Try again."), findsNothing);
+      expect(find.text('Milestone done!'), findsNothing);
+    },
+  );
 
   testWidgets(
     'does not show the previous account journey when the new account fails to load',

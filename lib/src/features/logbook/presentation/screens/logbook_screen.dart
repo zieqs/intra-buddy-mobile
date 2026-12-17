@@ -122,10 +122,14 @@ class _LogbookScreenState extends ConsumerState<LogbookScreen>
         final summary = buildLogbookSummary(weeks, DateTime.now());
         final start = journey?.semesterStart;
         final beforeStart = start != null && DateTime.now().isBefore(start);
+        // A failed journey reload must not lock the logbook; the week states
+        // themselves already prevent marking future weeks.
+        final canSubmit =
+            journeyAsync.hasError || (journey != null && !beforeStart);
         return LogbookView(
           summary: summary,
           streak: streak,
-          canSubmit: journey != null && !beforeStart,
+          canSubmit: canSubmit,
           userName: userName,
           bell: const NotificationBell(),
           onProfile: () => context.push('/profile'),

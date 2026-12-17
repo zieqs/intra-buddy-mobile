@@ -135,6 +135,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     );
 
     var failed = false;
+    var refreshFailed = false;
     Journey? updated;
     try {
       await ref.read(checklistControllerProvider.future);
@@ -146,13 +147,23 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         failed = true;
       } else {
         ref.invalidate(journeyProvider);
-        final reloaded = await ref.read(journeyProvider.future);
-        updated = reloaded;
-        final expected = action == MilestoneAction.complete;
-        final updatedNode = _findNode(reloaded, node.id);
-        if (updatedNode == null || updatedNode.isCompleted != expected) {
-          failed = true;
+        try {
+          final reloaded = await ref.read(journeyProvider.future);
+          updated = reloaded;
+          final expected = action == MilestoneAction.complete;
+          final updatedNode = _findNode(reloaded, node.id);
+          if (updatedNode == null || updatedNode.isCompleted != expected) {
+            failed = true;
+            updated = null;
+          }
+        } catch (error, stackTrace) {
+          refreshFailed = true;
           updated = null;
+          AppLogger.warning(
+            'Journey refresh after milestone failed',
+            error: error,
+            stackTrace: stackTrace,
+          );
         }
       }
     } catch (error, stackTrace) {
@@ -172,6 +183,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     if (failed) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text("Couldn't update. Try again.")),
+      );
+      return;
+    }
+
+    if (refreshFailed) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text("Milestone updated, but the journey couldn't refresh."),
+        ),
       );
       return;
     }
