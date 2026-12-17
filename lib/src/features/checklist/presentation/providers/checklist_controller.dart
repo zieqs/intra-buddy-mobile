@@ -24,6 +24,8 @@ final checklistControllerProvider =
     );
 
 class ChecklistController extends AsyncNotifier<List<ChecklistItem>> {
+  final Map<int, int> _itemOps = {};
+
   @override
   Future<List<ChecklistItem>> build() async {
     ref.watch(currentTabIndexProvider);
@@ -40,6 +42,8 @@ class ChecklistController extends AsyncNotifier<List<ChecklistItem>> {
     final index = current.indexWhere((i) => i.id == checklistId);
     if (index == -1) return false;
 
+    final opToken = (_itemOps[checklistId] ?? 0) + 1;
+    _itemOps[checklistId] = opToken;
     final original = current[index];
     current[index] = ChecklistItem(
       id: original.id,
@@ -59,7 +63,7 @@ class ChecklistController extends AsyncNotifier<List<ChecklistItem>> {
     final sameAccount = ref.mounted && ref.read(authUserIdProvider) == userId;
     return result.fold(
       (_) {
-        if (!sameAccount) return false;
+        if (!sameAccount || _itemOps[checklistId] != opToken) return false;
         final latest = [...state.value ?? const <ChecklistItem>[]];
         final rollbackIndex = latest.indexWhere((i) => i.id == checklistId);
         if (rollbackIndex != -1) {

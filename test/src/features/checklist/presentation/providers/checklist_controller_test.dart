@@ -26,12 +26,14 @@ class _FakeChecklistRepository implements ChecklistRepository {
 
   final List<ChecklistItem> items;
   Completer<Result<ChecklistItem>>? toggleCompleter;
+  final List<Completer<Result<ChecklistItem>>> toggleQueue = [];
 
   @override
   Future<Result<List<ChecklistItem>>> loadChecklist() async => Right(items);
 
   @override
   Future<Result<ChecklistItem>> toggleItem(int checklistId, bool completed) {
+    if (toggleQueue.isNotEmpty) return toggleQueue.removeAt(0).future;
     final pending = toggleCompleter;
     if (pending != null) return pending.future;
     return Future.value(
@@ -120,6 +122,51 @@ void main() {
       expect(state.requireValue.single.isCompleted, isFalse);
     },
   );
+
+  test('an older failed toggle does not roll back a newer toggle', () async {
+    final repo = _FakeChecklistRepository(items: [_item(isCompleted: false)]);
+    final first = Completer<Result<ChecklistItem>>();
+    final second = Completer<Result<ChecklistItem>>();
+    final third = Completer<Result<ChecklistItem>>();
+    repo.toggleQueue.addAll([first, second, third]);
+    final container = ProviderContainer(
+      overrides: [
+        authUserIdProvider.overrideWithValue('student-1'),
+        checklistRepositoryProvider.overrideWithValue(repo),
+      ],
+    );
+    addTearDown(container.dispose);
+    await container.read(checklistControllerProvider.future);
+    final notifier = container.read(checklistControllerProvider.notifier);
+
+    ChecklistItem item(bool completed) => ChecklistItem(
+      id: 1,
+      checklistItemId: 7,
+      title: 'Submit INTRA Official Forms',
+      isCompleted: completed,
+      isRequired: true,
+      displayOrder: 0,
+    );
+
+    final firstResult = notifier.toggleItem(1, true);
+    final secondResult = notifier.toggleItem(1, false);
+    final thirdResult = notifier.toggleItem(1, true);
+    third.complete(Right(item(true)));
+    await thirdResult;
+    second.complete(Right(item(false)));
+    await secondResult;
+    first.complete(const Left(ServerFailure('offline')));
+    await firstResult;
+
+    expect(
+      container
+          .read(checklistControllerProvider)
+          .requireValue
+          .single
+          .isCompleted,
+      isTrue,
+    );
+  });
 
   test(
     'a late toggle does not trigger a refresh for the new account',

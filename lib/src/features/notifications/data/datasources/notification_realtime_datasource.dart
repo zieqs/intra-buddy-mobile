@@ -19,15 +19,18 @@ class SupabaseNotificationRealtimeSource implements NotificationRealtimeSource {
   final AuthService authService;
   final SupabaseClient supabase;
   RealtimeChannel? _channel;
+  bool _disposed = false;
 
   @override
   Future<void> watch({required void Function() onChange}) async {
+    if (_disposed) return;
     final previous = _channel;
     _channel = null;
     if (previous != null) {
       await previous.unsubscribe();
       await supabase.removeChannel(previous);
     }
+    if (_disposed) return;
 
     final userId = authService.currentUser?.id;
     if (userId == null) return;
@@ -49,6 +52,7 @@ class SupabaseNotificationRealtimeSource implements NotificationRealtimeSource {
   }
 
   Future<void> dispose() async {
+    _disposed = true;
     final channel = _channel;
     _channel = null;
     if (channel != null) {

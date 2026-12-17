@@ -55,7 +55,8 @@ class _FakeNotificationRepository implements NotificationRepository {
   }
 
   @override
-  Future<Result<int>> archiveReadNotifications() async => const Right(0);
+  Future<Result<List<int>>> archiveReadNotifications() async =>
+      const Right(<int>[]);
 
   @override
   Future<Result<void>> archiveNotification(int id) async {

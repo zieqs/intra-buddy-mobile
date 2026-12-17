@@ -28,6 +28,7 @@ class _FakeLogbookRepository implements LogbookRepository {
   int loadCalls = 0;
   final List<(int, bool)> calls = [];
   Completer<void>? loadGate;
+  Completer<void>? toggleGate;
 
   @override
   Future<Result<List<LogbookWeek>>> loadWeeks() async {
@@ -44,6 +45,8 @@ class _FakeLogbookRepository implements LogbookRepository {
   @override
   Future<Result<LogbookWeek>> toggleSubmitted(int id, bool submitted) async {
     calls.add((id, submitted));
+    final gate = toggleGate;
+    if (gate != null) await gate.future;
     if (failWrites) return const Left(ServerFailure('offline'));
 
     final index = items.indexWhere((week) => week.id == id);
@@ -145,6 +148,61 @@ void main() {
 
     expect(updated, isTrue);
     expect(repo.calls, isEmpty);
+  });
+
+  test(
+    'a failed toggle rollback keeps weeks changed by a concurrent refresh',
+    () async {
+      repo.items = [_week(1), _week(2)];
+      container.invalidate(logbookControllerProvider);
+      await container.read(logbookControllerProvider.future);
+
+      final gate = Completer<void>();
+      repo.toggleGate = gate;
+      repo.failWrites = true;
+      final pending = container
+          .read(logbookControllerProvider.notifier)
+          .toggleSubmitted(1, true);
+      repo.toggleGate = null;
+      repo.items = [_week(1), _week(2, submitted: true)];
+      expect(
+        await container.read(logbookControllerProvider.notifier).refresh(),
+        isTrue,
+      );
+
+      gate.complete();
+      expect(await pending, isFalse);
+
+      final weeks = container.read(logbookControllerProvider).requireValue;
+      expect(weeks.firstWhere((w) => w.id == 1).isSubmitted, isFalse);
+      expect(weeks.firstWhere((w) => w.id == 2).isSubmitted, isTrue);
+    },
+  );
+
+  test('ignores a late refresh that started before a toggle', () async {
+    repo.items = [_week(1)];
+    container.invalidate(logbookControllerProvider);
+    await container.read(logbookControllerProvider.future);
+
+    final gate = Completer<void>();
+    repo.loadGate = gate;
+    final pendingRefresh = container
+        .read(logbookControllerProvider.notifier)
+        .refresh();
+    repo.loadGate = null;
+    expect(
+      await container
+          .read(logbookControllerProvider.notifier)
+          .toggleSubmitted(1, true),
+      isTrue,
+    );
+
+    gate.complete();
+    expect(await pendingRefresh, isFalse);
+    expect(
+      container.read(logbookControllerProvider).requireValue.single.isSubmitted,
+      isTrue,
+    );
   });
 
   test('a late refresh does not overwrite the new account weeks', () async {

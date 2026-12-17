@@ -96,24 +96,24 @@ void main() {
   });
 
   group('archiveReadNotifications', () {
-    test('returns the number deleted', () async {
+    test('returns the ids archived by the server', () async {
       when(() => dataSource.archiveReadNotifications()).thenAnswer(
         (_) async => [_row(id: 1, isRead: true), _row(id: 2, isRead: true)],
       );
 
       final result = await repository.archiveReadNotifications();
 
-      expect(result.getOrElse(() => -1), 2);
+      expect(result.getOrElse(() => const []), [1, 2]);
     });
 
-    test('returns zero when nothing matched', () async {
+    test('returns an empty list when nothing matched', () async {
       when(
         () => dataSource.archiveReadNotifications(),
       ).thenAnswer((_) async => []);
 
       final result = await repository.archiveReadNotifications();
 
-      expect(result.getOrElse(() => -1), 0);
+      expect(result.getOrElse(() => const [-1]), isEmpty);
     });
 
     test('returns a failure when the data source throws', () async {

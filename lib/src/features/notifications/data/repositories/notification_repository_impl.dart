@@ -57,10 +57,12 @@ class NotificationRepositoryImpl implements NotificationRepository {
   }
 
   @override
-  Future<Result<int>> archiveReadNotifications() async {
+  Future<Result<List<int>>> archiveReadNotifications() async {
     try {
       final archived = await dataSource.archiveReadNotifications();
-      return Right(archived.length);
+      return Right(
+        archived.map((row) => row['id'] as int).toList(growable: false),
+      );
     } catch (e) {
       return Left(ServerFailure(e.toString()));
     }

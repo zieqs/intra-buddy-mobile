@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intra_buddy_mobile_v2/src/core/services/auth_service.dart';
 import 'package:intra_buddy_mobile_v2/src/features/notifications/data/datasources/notification_realtime_datasource.dart';
@@ -79,4 +81,54 @@ void main() {
       verify(() => supabase.removeChannel(second)).called(1);
     },
   );
+
+  test('does not create a channel when disposed during a re-watch', () async {
+    final auth = _MockAuthService();
+    final user = _MockUser();
+    when(() => user.id).thenReturn('student-1');
+    when(() => auth.currentUser).thenReturn(user);
+
+    final supabase = _MockSupabaseClient();
+    final first = _MockRealtimeChannel();
+    final second = _MockRealtimeChannel();
+    final gate = Completer<void>();
+
+    void stubChannel(_MockRealtimeChannel channel) {
+      when(
+        () => channel.onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'notifications',
+          filter: any(named: 'filter'),
+          callback: any(named: 'callback'),
+        ),
+      ).thenReturn(channel);
+      when(() => channel.subscribe()).thenReturn(channel);
+      when(() => channel.unsubscribe()).thenAnswer((_) async => 'ok');
+    }
+
+    stubChannel(first);
+    stubChannel(second);
+    var calls = 0;
+    when(() => supabase.channel(any())).thenAnswer((_) {
+      final channel = calls == 0 ? first : second;
+      calls++;
+      return channel;
+    });
+    when(() => supabase.removeChannel(any())).thenAnswer((_) async => 'ok');
+    when(() => first.unsubscribe()).thenAnswer((_) async {
+      await gate.future;
+      return 'ok';
+    });
+
+    final source = SupabaseNotificationRealtimeSource(auth, supabase);
+    await source.watch(onChange: () {});
+    final pendingWatch = source.watch(onChange: () {});
+    await source.dispose();
+    gate.complete();
+    await pendingWatch;
+
+    verify(() => supabase.channel(any())).called(1);
+    verifyNever(() => second.subscribe());
+  });
 }
