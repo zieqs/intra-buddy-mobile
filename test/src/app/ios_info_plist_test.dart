@@ -14,6 +14,15 @@ void main() {
     expect(plist, contains('<key>NSCameraUsageDescription</key>'));
   });
 
+  test('declares mailto as a queryable URL scheme', () {
+    final start = plist.indexOf('<key>LSApplicationQueriesSchemes</key>');
+    expect(start, greaterThan(-1));
+    final end = plist.indexOf('</array>', start);
+    expect(end, greaterThan(start));
+    final schemes = plist.substring(start, end);
+    expect(schemes, contains('<string>mailto</string>'));
+  });
+
   test('locks iPhone orientation to portrait', () {
     final start = plist.indexOf('<key>UISupportedInterfaceOrientations</key>');
     final end = plist.indexOf(

@@ -176,6 +176,7 @@ void main() {
     addTearDown(container.dispose);
     container.listen(authControllerProvider, (_, _) {});
     await container.read(authControllerProvider.future);
+    when(() => auth.currentUser).thenReturn(_MockSupabaseUser());
 
     final signedOut = await container
         .read(authControllerProvider.notifier)
@@ -185,6 +186,47 @@ void main() {
     expect(signedOut, isFalse);
     expect(scheduler.weeks, isNotEmpty);
   });
+
+  test(
+    'clears reminders when the local session is already gone after a failed sign-out',
+    () async {
+      final auth = _MockAuthService();
+      when(() => auth.currentUser).thenReturn(null);
+      final repo = _MockAuthRepository();
+      when(
+        () => repo.signOut(),
+      ).thenAnswer((_) async => const Left(ServerFailure('offline')));
+      final scheduler = _FakeScheduler()
+        ..weeks = [
+          ReminderWeek(
+            weekNumber: 1,
+            endDate: DateTime(2026, 11, 8),
+            isSubmitted: false,
+          ),
+        ];
+
+      final container = ProviderContainer(
+        overrides: [
+          authServiceProvider.overrideWithValue(auth),
+          authRepositoryProvider.overrideWithValue(repo),
+          logbookReminderSchedulerProvider.overrideWithValue(scheduler),
+        ],
+      );
+      addTearDown(container.dispose);
+      container.listen(authControllerProvider, (_, _) {});
+      await container.read(authControllerProvider.future);
+
+      final signedOut = await container
+          .read(authControllerProvider.notifier)
+          .signOut();
+      await Future<void>.delayed(Duration.zero);
+
+      expect(signedOut, isTrue);
+      expect(scheduler.weeks, isEmpty);
+      expect(container.read(authControllerProvider).hasError, isFalse);
+      expect(container.read(authControllerProvider).value, isNull);
+    },
+  );
 
   test('setDisplayName updates the cached header user', () async {
     final auth = _MockAuthService();

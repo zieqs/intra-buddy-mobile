@@ -72,4 +72,13 @@ void main() {
   test('handles an empty week list', () {
     expect(planLogbookReminders(weeks: const [], now: now), isEmpty);
   });
+
+  test('skips weeks outside the schedulable id range', () {
+    final plan = planLogbookReminders(
+      weeks: [_week(0, '2026-11-08'), _week(31, '2026-12-01')],
+      now: now,
+    );
+
+    expect(plan, isEmpty);
+  });
 }

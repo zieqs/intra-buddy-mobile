@@ -120,23 +120,22 @@ class AuthController extends AsyncNotifier<User?> {
   Future<bool> signOut() async {
     final repo = ref.read(authRepositoryProvider);
     final result = await repo.signOut();
-    return result.fold(
-      (failure) {
-        state = AsyncError(failure, StackTrace.current);
-        return false;
-      },
-      (_) {
-        state = const AsyncData(null);
-        unawaited(
-          clearLogbookReminders(
-            ref.read(logbookReminderSchedulerProvider),
-          ).catchError((Object _) {
-            // Reminders are best-effort; sign-out still succeeds.
-          }),
-        );
-        return true;
-      },
+    final failure = result.fold((failure) => failure, (_) => null);
+    final locallySignedOut = ref.read(authServiceProvider).currentUser == null;
+    if (failure != null && !locallySignedOut) {
+      state = AsyncError(failure, StackTrace.current);
+      return false;
+    }
+
+    state = const AsyncData(null);
+    unawaited(
+      clearLogbookReminders(
+        ref.read(logbookReminderSchedulerProvider),
+      ).catchError((Object _) {
+        // Reminders are best-effort; sign-out still succeeds.
+      }),
     );
+    return true;
   }
 
   /// Keeps the cached header user in sync after a profile edit.
