@@ -361,7 +361,7 @@ The bottom bar is the custom `BuddyDock`: four tabs (Journey, Logbook, Jobs, Bud
   - Chaptered trail of `TrailChapter` / `TrailNode` cards; tapping a milestone opens the sheet, tapping a week opens Logbook
   - `CelebrationOverlay` with an optional chime and haptic when a node is completed (sound preference lives in Settings)
 - **Side effects:** each journey load re-syncs the local logbook reminders
-- **Auto-refresh:** watches `dashboardRefreshProvider`, which feature controllers bump after mutations. On account changes, loading/error states never reuse Riverpod's retained previous value (the previous account's journey); reminder sync is skipped if its load finishes after an account change/sign-out
+- **Auto-refresh:** watches `dashboardRefreshProvider`, which feature controllers bump after mutations. On account changes, loading/error states never reuse Riverpod's retained previous value (the previous account's journey); reminder sync is skipped if its load finishes after an account change/sign-out. Milestone writes whose journey reload then fails report "Milestone updated, but the journey couldn't refresh." instead of a false failure.
 - **States:** loading, error with retry, empty ("Your journey starts here"), data with pull-to-refresh
 
 ### 10.2 Checklist
@@ -372,8 +372,8 @@ The bottom bar is the custom `BuddyDock`: four tabs (Journey, Logbook, Jobs, Bud
 - **Logic:**
   1. Find the student's current enrolled semester (never the active semester as a stand-in)
   2. Load `checklist_templates` for that semester, ordered by `display_order`
-  3. Fetch the student's existing `student_checklists` rows in **one** query, then batch-create any missing ones (lazy creation)
-  4. Display with toggle completion
+  3. Fetch the student's existing `student_checklists` rows in **one** query, then batch-upsert any missing ones with `ignoreDuplicates` on `(student_id, checklist_item_id)` so concurrent loads are idempotent
+  4. Display with toggle completion; per-item operation tokens prevent an older failed toggle from rolling back a newer toggle
 - **Optimistic update:** Toggle flips immediately in local state, then persists to Supabase
 - **States:** loading, error with retry, empty, data with progress bar + card tiles
 
@@ -407,6 +407,11 @@ The bottom bar is the custom `BuddyDock`: four tabs (Journey, Logbook, Jobs, Bud
 - **Coverage:** 22 tests across the matcher, repository and controller
 - **Auto-initialization:** Loads the latest session on app start, or creates a new one
 
+### 10.4.1 Shared networking / platform notes
+
+- `TimeoutClient` applies a 10s deadline to both response headers and response body streams.
+- The iOS `Info.plist` declares `mailto` under `LSApplicationQueriesSchemes` so the confirmation screen's mail-app button works.
+
 ### 10.5 My Documents
 
 - **Screen:** `MyDocumentsScreen` (ConsumerWidget)
@@ -436,6 +441,7 @@ The bottom bar is the custom `BuddyDock`: four tabs (Journey, Logbook, Jobs, Bud
 - **Archived list:** the app-bar archive action opens `ArchivedNotificationsScreen`, which reloads every time it opens so results of "Archive read" or a swipe show immediately. Each row has a **Restore** action that clears `archived_at` and refreshes the inbox and badge; a failed restore keeps the row and reports it. The empty state explains that archived notifications are kept for reference.
 - **Coordinator access:** coordinators can select broadcast copies (including read/archived state) for delivery records; personal notifications remain private to their recipient.
 - **Account isolation / timezone:** unread badge reports 0 while the inbox is loading/error (never the previous account's retained list); grouping and date labels use local time; archived/read timestamps are written in UTC.
+- **Write/refresh safety:** optimistic read rollbacks are item-scoped and preserve realtime arrivals; refreshes ignore out-of-order responses; `archiveReadNotifications` removes only ids the server reports archived; mark-as-read mutations verify a row matched. Realtime setup failures don't block loading the inbox, and a source disposed during a re-watch doesn't create a leaked channel.
 - **States:** loading, error, empty ("You're all caught up!"), grouped list
 
 ### 10.7 Logbook
@@ -451,7 +457,8 @@ The bottom bar is the custom `BuddyDock`: four tabs (Journey, Logbook, Jobs, Bud
   - **overdue** (red; late weeks stay submittable)
   - **upcoming** (grey, locked — future weeks cannot be marked)
 - **Submission:** explicit `Mark` with a confirmation explaining the app does not upload the logbook; optimistic update with rollback on failure
-- **Reminders:** local notifications scheduled for 09:00 the day before each unsubmitted `week_end_date` (`flutter_local_notifications` + `timezone`). Rescheduled whenever the journey or logbook loads (app open, tab switch, mutations) and cancelled when a week is submitted. Tapping opens Logbook. Android uses `POST_NOTIFICATIONS` plus the boot receiver; core library desugaring is enabled for the plugin.
+- **Reminders:** local notifications scheduled for 09:00 the day before each unsubmitted `week_end_date` (`flutter_local_notifications` + `timezone`). Rescheduled whenever the journey or logbook loads (app open, tab switch, mutations) and cancelled when a week is submitted; reschedules are serialized, permission is requested once per app run only when reminders exist, and clearing the schedule does not prompt. Weeks outside 1–30 are not scheduled. Tapping opens Logbook. Android uses `POST_NOTIFICATIONS` plus the boot receiver; core library desugaring is enabled for the plugin.
+- **Logbook independence:** a failed journey load does not disable logbook submission; week states from `buildLogbookSummary` still gate future/past weeks.
 - **States:** loading, error, empty, data
 
 ### 10.8 Profile
@@ -822,9 +829,9 @@ The app uses **Material 3** with a custom light theme.
 3. **No autoDispose on providers:** providers live for the app session. Acceptable at this size; user-scoped providers invalidate on auth changes.
 4. **Inconsistent controller patterns:** jobs/documents use `fold()` + `invalidateSelf()`, checklist/logbook use optimistic state. Both work but aren't uniform.
 5. **Release APK is debug-signed:** fine for sideloading, rejected by Google Play; needs an upload keystore before publishing.
-6. **No integration/E2E tests:** 313 unit and widget tests cover the features, but router + Supabase + storage are never exercised together.
+6. **No integration/E2E tests:** 423 unit and widget tests cover the features, but router + Supabase + storage are never exercised together.
 7. **Document size is not shown:** `digital_wallet_items` has no `file_size` column, so the list shows type and date only. Deferred; would need a schema change plus a backfill.
-8. **Migration history drift:** seven applied migrations have no file in the repo and seven filenames use different timestamps, so `supabase db push` is unsafe until a baseline is adopted. See `supabase/README.md`.
+8. **Migration history drift:** the live project has 24 applied migrations while the repo has 12 files; the signup role hardening was applied manually and is not recorded in migration history. `supabase db push` is unsafe until a baseline is adopted. See `supabase/README.md`.
 9. **Two deny-all tables:** `coordinator_student_assignments` and `student_management_audit` have RLS enabled with no policies, so only the service role can read them. Decide with the web dashboard whether that is intended.
 10. **`.env` is bundled as a Flutter asset:** only the publishable key lives there, but never add a server secret; it would ship inside the APK.
 11. **AuthService injection is partial:** the class accepts an injected client for tests, but providers still construct it from the Supabase singleton.

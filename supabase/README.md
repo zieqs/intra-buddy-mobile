@@ -10,15 +10,15 @@ migration history. Do not run `supabase db push` against the linked project
 until the chain is reconciled; it would try to re-apply migrations that have
 already run and create duplicate history entries.
 
-Two problems:
-
-1. **Seven applied migrations have no file in this folder.**
-2. **Seven files use a different timestamp** from the version recorded in
-   `supabase_migrations.schema_migrations`.
+Current state (2026-12-17): the live project has **24 applied migrations**
+while this folder has **12 SQL files**; several web-owned migrations exist
+only in the live history. In addition, `20261216090000_harden_signup_role.sql`
+was applied by hand: the live `private.handle_new_user` matches it, but that
+version is **not recorded** in `supabase_migrations.schema_migrations`.
 
 The live project is the source of truth right now.
 
-### Applied history (`supabase_migrations.schema_migrations`)
+### Applied history (`supabase_migrations.schema_migrations` as of 2026-12-17)
 
 | Version | Name | In repo |
 |---|---|---|
@@ -39,6 +39,14 @@ The live project is the source of truth right now.
 | 20261111053829 | registration_open | yes |
 | 20261118141803 | harden_definer_functions | yes |
 | 20261118141859 | revoke_anon_dashboard_rpc | yes |
+| 20261121043731 | coordinator_dashboard_overview | no |
+| 20261121051944 | dashboard_logbook_trend | no |
+| 20261122004555 | dashboard_logbook_week_numbers | no |
+| 20261122021817 | semester_registration_deadline | no |
+| 20261125164921 | student_academic_and_internship_details | no |
+| 20261126141020 | academic_programmes | no |
+| 20261126141920 | complete_academic_profile | no |
+| 20261216090000 | harden_signup_role | yes, applied manually (unrecorded) |
 
 ## Security changes already applied
 
@@ -50,10 +58,14 @@ The live project is the source of truth right now.
 - `anon` no longer has `EXECUTE`; `authenticated` keeps it with the guard.
 
 The signup trigger does not use `public.handle_new_user`; it calls
-`private.handle_new_user`, which was already hardened (`search_path = ''`,
-`ON CONFLICT`, registration-open enrollment). The public
+`private.handle_new_user`, which is hardened (`search_path = ''`,
+`ON CONFLICT`, registration-open enrollment, forced student role). The public
 `handle_new_user` and `handle_new_auth_user` functions are unused duplicates
 (no triggers reference them) and can be dropped in a cleanup migration.
+
+**20261216090000** hardens the signup trigger so self-registration always
+creates a `student` and never copies a client-supplied role. It was applied
+live but is not in `schema_migrations`; record it when repairing history.
 
 ## Baseline a new environment (recommended)
 

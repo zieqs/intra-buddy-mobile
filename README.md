@@ -6,7 +6,7 @@ Built with **Flutter** + **Supabase** + **Riverpod**.
 
 ## Features
 
-- **Auth** — 3-step email/password signup with student-domain validation, email confirmation, specific auth error messages
+- **Auth** — 2-step email/password signup with student-domain validation, email confirmation, specific auth error messages
 - **Journey (home)** — Chaptered trail of preparation milestones and the 14-week logbook, next-task card, streak and milestone celebrations
 - **Onboarding** — Registration-open semester on signup, plus an enrollment gate for accounts without a semester
 - **Checklist** — Personalised milestone checklist with optimistic completion tracking (surfaced on the journey trail)

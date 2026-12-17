@@ -8,11 +8,11 @@ Snapshot of the project state so a new session can start without re-reading the 
 |---|---|
 | Repo | `intra_buddy_mobile_v2` (student-facing Flutter app) |
 | Branch | `main` |
-| Latest work | `feat(notifications)` archive/restore + the pre-UAT fix pass (commits `0a5655f`–`e7f7255`) |
+| Latest work | Post-UAT hardening (auth error mapping, package-metadata app version, account isolation, chatbot/session fixes, profile blank-name fix, UTC writes/local date rendering, zero-row verification, optimistic-update sequencing, reminders, offline sign-out cleanup, timeout/realtime hardening) |
 | Version | `1.0.0+1` |
 | Flutter / Dart | 3.47.8 / 3.13.7 |
 | Xcode | 27.1 (iOS minimum 15.0, Swift Package Manager) — iOS not exercised for UAT |
-| Verification | 313 tests passing, analyzer clean, release APK builds and runs on the Android test phone |
+| Verification | 423 tests passing, analyzer clean, debug APK builds (release signing still pending) |
 | Test device | Android phone (`0N14729V221010F4`), release APK sideloaded |
 
 ## Changes since the previous snapshot
@@ -81,7 +81,7 @@ Snapshot of the project state so a new session can start without re-reading the 
 2. **Reminders** reschedule only when the journey/logbook loads.
 3. **Providers are not autoDispose**; user-scoped providers reload on auth changes.
 4. **Release APK is debug-signed** (sideloading only).
-5. **No integration/E2E tests**; the suite is 313 unit/widget tests.
+5. **No integration/E2E tests**; the suite is 423 unit/widget tests.
 6. **Document size is not shown** — no `file_size` column; deferred.
 7. **Database baseline pending**; two tables (`coordinator_student_assignments`, `student_management_audit`) have RLS with no policies; leaked-password protection is disabled.
 8. **`.env` ships as a Flutter asset** — it must only ever hold the publishable key.
