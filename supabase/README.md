@@ -148,6 +148,26 @@ supabase migration repair --status applied 20260706030408
 On a **new** project, apply only the baseline and the new migrations; the
 historical versions are already contained in the baseline.
 
+## Password recovery email template
+
+Password recovery in the mobile app uses Supabase Auth's recovery OTP with
+`verifyOTP(type: recovery)`. The project's **Reset Password** email template
+(Dashboard → Authentication → Email Templates → Reset Password) must include
+the 6-digit `{{ .Token }}` code **and** keep the existing
+`{{ .ConfirmationURL }}` link so the shared web dashboard's link flow keeps
+working:
+
+```html
+<p>Your INTRA Buddy password reset code is <strong>{{ .Token }}</strong>.</p>
+<p>Enter it in the app to choose a new password. It expires in 1 hour.</p>
+<p>On the web dashboard, you can also <a href="{{ .ConfirmationURL }}">reset your password</a>.</p>
+```
+
+- Email OTP length must be **6** (the app validates 6 digits).
+- Delivery uses the project mailer; production deliverability depends on the
+  production SMTP setup tracked in `todolist.md` #1.
+- A fresh environment needs the same template applied after Auth is configured.
+
 ## Verification
 
 ```bash

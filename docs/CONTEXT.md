@@ -297,10 +297,21 @@ User role is stored in `public.users.role` with check constraint: `student`, `co
 | Sign in | `AuthService.signInWithEmail()` → `supabase.auth.signInWithPassword()` |
 | Sign up | `AuthService.signUpStudent()` → `supabase.auth.signUp()` with `user_metadata` containing role + student_id + phone |
 | Sign out | `AuthService.signOut()` |
+| Request password reset | `AuthService.requestPasswordReset()` → `resetPasswordForEmail()` sends a 6-digit code to the student's email |
+| Verify recovery code | `AuthService.verifyRecoveryCode()` → `verifyOTP(type: recovery)` creates a recovery session |
+| Set new password | `AuthService.updatePassword()` → `updateUser(UserAttributes(password: ...))`, then signs out and returns to `/login?reset=1` |
 | Session check | `authService.currentUser` for routing; datasources call `requireUserId()`, which clears a stale session and throws `SessionExpiredException` |
 | Auth stream | `authService.authStateChanges` → Riverpod `authStateProvider` (StreamProvider) |
 
 > **Project setting (UAT):** email confirmation is **disabled** (`Confirm email` off), so `signUp` returns an already-confirmed session and no mail is sent. The app still navigates to `/email-confirmation`, but the router redirect moves a signed-in user to `/dashboard`, so testers never see that screen. Enable confirmation (and require real inboxes) before any real student rollout; with it off, any `@s.unikl.edu.my` string can register.
+
+### Password recovery
+
+- **Screens:** `LoginScreen` has a "Forgot password?" link → `ForgotPasswordScreen` (`/forgot-password`) → `ResetPasswordScreen` (`/reset-password?email=...`).
+- **Flow:** the student enters their `@s.unikl.edu.my` email. The app calls `resetPasswordForEmail()` and shows the generic "If an account exists…" response so the flow cannot enumerate accounts, then pushes the reset screen. The student enters the 6-digit code, a new password (min 8 characters, with strength bar) and confirmation. `verifyOTP(type: recovery)` creates a recovery session, `updateUser(password:)` changes the password, the session is signed out, and Login shows "Password updated. Sign in with your new password." from `/login?reset=1`.
+- **Retry / cancel:** `PasswordResetController` tracks the verified recovery session. If the password update is rejected (weak/leaked/same-as-old) after the code was consumed, the student can retry without requesting another code. "Back to Sign In", system back, or cancel signs out the recovery session.
+- **Router:** `/forgot-password` and `/reset-password` are public auth pages; `/reset-password` without an `email` query param redirects to `/forgot-password`. While `passwordResetControllerProvider.recoveryActive` is true (a recovery session exists), the auth redirect keeps the student on auth pages instead of sending them to `/dashboard`.
+- **Supabase setting:** the shared **Reset Password** email template must include `{{ .Token }}` (the 6-digit code) **alongside** the existing `{{ .ConfirmationURL }}` link so the web dashboard's link flow still works. OTP length must be **6**. Mail delivery uses the project mailer; production deliverability still depends on the production SMTP work in `todolist.md` #1. The template is documented in `supabase/README.md`.
 
 ### Onboarding & semester assignment
 
@@ -323,6 +334,8 @@ Not logged in → /login (or /signup)
 Logged in → /dashboard
 Trying to access /login while logged in → redirected to /dashboard
 Trying to access /dashboard while logged out → redirected to /login
+Public recovery pages: /forgot-password, /reset-password (requires email query param)
+While recovery is active (recoveryActive), auth pages are not redirected to /dashboard
 ```
 
 ---
@@ -334,6 +347,8 @@ Trying to access /dashboard while logged out → redirected to /login
 | `/login` | `LoginScreen` | Public | GoRouter redirect target if not logged in |
 | `/signup` | `SignupScreen` | Public | Registration (blocked when no semester is open) |
 | `/email-confirmation` | `EmailConfirmationScreen` | Public | After a successful signup |
+| `/forgot-password` | `ForgotPasswordScreen` | Public | Request a 6-digit password reset code by email |
+| `/reset-password` | `ResetPasswordScreen` | Public | Requires `email` query param; otherwise redirects to `/forgot-password` |
 | `/dashboard` | `HomeScreen` | Auth | Tab 0 — the journey trail |
 | `/logbook` | `LogbookScreen` | Auth | Tab 1 — weekly logbook |
 | `/jobs` | `JobsScreen` | Auth | Tab 2 — job applications |
@@ -348,6 +363,13 @@ The bottom bar is the custom `BuddyDock`: four tabs (Journey, Logbook, Jobs, Bud
 ---
 
 ## 10. Feature Deep Dives
+
+### 10.0 Auth & password recovery
+
+- **Login** (`LoginScreen`) adds a "Forgot password?" link that clears any stale reset state and pushes `/forgot-password`. Arriving at `/login?reset=1` shows a one-time SnackBar: "Password updated. Sign in with your new password."
+- **Forgot password** (`ForgotPasswordScreen`) validates the `@s.unikl.edu.my` email, calls `passwordResetControllerProvider.sendCode`, shows mapped errors via SnackBar, and pushes `/reset-password?email=<encoded>` on success. Copy stays enumeration-neutral.
+- **Reset password** (`ResetPasswordScreen`) validates a 6-digit code (`AppConstants.passwordResetCodeLength`), a new password (min 8 characters, `PasswordStrengthBar`) and confirmation. Actions: "Reset Password" calls `resetPassword()` and on success goes to `/login?reset=1`; "Resend Code" calls `sendCode()` again; "Back to Sign In" / system back call `cancel()` and sign out any recovery session.
+- **Controller:** `passwordResetControllerProvider` (`NotifierProvider<PasswordResetController, PasswordResetState>`) owns `sendingCode`, `resetting`, `codeVerified`, `recoveryActive`. Verify and password update are separate repository calls so a rejected password can be retried over the verified recovery session; in-flight verification sets `recoveryActive` before awaiting `verifyOTP` so the router never redirects mid-flow.
 
 ### 10.1 Journey (Home)
 
@@ -507,6 +529,7 @@ The bottom bar is the custom `BuddyDock`: four tabs (Journey, Logbook, Jobs, Bud
 | `chatControllerProvider` | `NotifierProvider` | `ChatProcessingState` | `sendMessage()`, `stopStreaming()`, `completeStreaming()` |
 | `profileControllerProvider` | `AsyncNotifierProvider` | `StudentProfile` | `updateProfile(name, phone)` |
 | `authControllerProvider` | `AsyncNotifierProvider` | `User?` | `signIn/signUp/signOut` |
+| `passwordResetControllerProvider` | `NotifierProvider` | `PasswordResetState` | `sendCode(email)`, `resetPassword(email, code, newPassword)`, `cancel()`, `clear()` |
 | `checklistRepositoryProvider` | `Provider` | `ChecklistRepository` | — |
 | `jobRepositoryProvider` | `Provider` | `JobRepository` | — |
 | `documentRepositoryProvider` | `Provider` | `DocumentRepository` | — |
@@ -797,7 +820,7 @@ The app uses **Material 3** with a custom light theme.
 
 | Feature | Status | Notes |
 |---------|--------|-------|
-| Auth (login/signup) | Complete | 2-step signup, student validation, confirmation screen, mapped errors (incl. weak/leaked password, captcha, disabled signup, generic duplicate-account response) |
+| Auth (login/signup) | Complete | 2-step signup, student validation, confirmation screen, 6-digit email code password recovery (forgot/reset screens + controller), mapped errors (incl. weak/leaked password, expired code, captcha, disabled signup, generic duplicate-account response) |
 | Journey (home) | Complete | Chaptered trail (milestones + 14 weeks), next-task card, streak copy, celebration overlay |
 | Enrollment gate | Complete | Resolves the student's current semester; blocks the app with a pending state when none exists |
 | Checklist | Complete | Batched load/insert, optimistic toggle |
@@ -842,6 +865,7 @@ The app uses **Material 3** with a custom light theme.
 9. **Two deny-all tables:** `coordinator_student_assignments` and `student_management_audit` have RLS enabled with no policies, so only the service role can read them. Decide with the web dashboard whether that is intended.
 10. **`.env` is bundled as a Flutter asset:** only the publishable key lives there, but never add a server secret; it would ship inside the APK.
 11. **AuthService injection is partial:** the class accepts an injected client for tests, but providers still construct it from the Supabase singleton.
+12. **Password recovery needs the shared email template and mailer:** the app expects the project's Reset Password template to include `{{ .Token }}` alongside `{{ .ConfirmationURL }}` (see `supabase/README.md`) and a 6-digit OTP length. Production email delivery still depends on the SMTP setup tracked in `todolist.md` #1.
 
 ### Next steps
 
