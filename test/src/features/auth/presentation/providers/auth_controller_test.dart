@@ -98,6 +98,29 @@ void main() {
       expect(result, 'Too many attempts. Please wait a moment and try again.');
     });
 
+    test('maps expired/invalid recovery codes', () {
+      for (final raw in [
+        'Token has expired or is invalid',
+        'Invalid token',
+        'otp_expired',
+      ]) {
+        expect(
+          AuthController.mapAuthError(raw),
+          'That code is invalid or has expired. Request a new code and try again.',
+          reason: raw,
+        );
+      }
+    });
+
+    test('maps same-password rejection', () {
+      expect(
+        AuthController.mapAuthError(
+          'New password should be different from the old password.',
+        ),
+        "Choose a password that's different from your current one.",
+      );
+    });
+
     test('is case-insensitive', () {
       final result = AuthController.mapAuthError('EMAIL NOT CONFIRMED');
       expect(

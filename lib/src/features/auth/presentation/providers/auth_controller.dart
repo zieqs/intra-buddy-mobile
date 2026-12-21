@@ -44,6 +44,14 @@ class AuthController extends AsyncNotifier<User?> {
         message.contains('password should contain')) {
       return 'This password is too weak or has appeared in a data breach. Choose a stronger password.';
     }
+    if (message.contains('token has expired') ||
+        message.contains('invalid token') ||
+        message.contains('otp_expired')) {
+      return 'That code is invalid or has expired. Request a new code and try again.';
+    }
+    if (message.contains('different from the old password')) {
+      return "Choose a password that's different from your current one.";
+    }
     if (message.contains('invalid login credentials') ||
         message.contains('invalid_grant')) {
       return 'Incorrect email or password. Please try again.';
