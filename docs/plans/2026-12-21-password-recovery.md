@@ -426,3 +426,17 @@ git commit -m "docs(auth): document password recovery and email template"
 - Types consistent: `AuthService`/datasource/repository names, `PasswordResetState` flags, provider method signatures match across tasks.
 - Review Focus items map to pinned tests: (1) Tasks 3/5 invalid-code + resend; (2) Task 6 active recovery router; (3) Task 3 retry + Task 5 retry widget; (4) Task 3 cancel + Task 5 back-to-sign-in; (5) Task 2 mapping + Task 3/4 rate-limit/error tests.
 - Manual follow-up outside code: update the Supabase Reset Password email template in the dashboard (documented in Task 7) and verify a live code on a device.
+
+---
+
+## Post-review amendments (2026-12-21)
+
+Applied after whole-branch review:
+
+- Task 3/5/6 ruling: `PasswordResetState` adds `passwordUpdated`; `cancel()`
+  returns `Future<String?>` and keeps `recoveryActive` until sign-out is
+  confirmed; `resetPassword` uses an operation generation counter and tracks
+  the active reset future so cancellation during verification skips
+  `updatePassword` and signs out a late session; system back is blocked while
+  resetting; code field and Resend lock once verified and `sendCode` refuses
+  to resend. Covered by new controller and widget tests.

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dartz/dartz.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -22,15 +24,36 @@ class _FakeScheduler implements LogbookReminderScheduler {
   Future<void> reschedule(List<ReminderWeek> weeks) async {}
 }
 
-Future<void> _pumpReset(
+class _FakeAuthController extends AuthController {
+  _FakeAuthController({this.signedOut = true});
+
+  bool signedOut;
+  int signOutCalls = 0;
+
+  @override
+  Future<bool> signOut() async {
+    signOutCalls++;
+    return signedOut;
+  }
+}
+
+Future<GoRouter> _pumpReset(
   WidgetTester tester, {
   required _MockAuthRepository repo,
   required _MockAuthService auth,
   double textScale = 1,
+  bool pushed = false,
+  _FakeAuthController? authController,
 }) async {
   final router = GoRouter(
-    initialLocation: '/reset-password?email=student%40s.unikl.edu.my',
+    initialLocation: pushed
+        ? '/forgot-password'
+        : '/reset-password?email=student%40s.unikl.edu.my',
     routes: [
+      GoRoute(
+        path: '/forgot-password',
+        builder: (_, _) => const Scaffold(body: Text('FORGOT')),
+      ),
       GoRoute(
         path: '/reset-password',
         builder: (_, state) => ResetPasswordScreen(
@@ -51,6 +74,8 @@ Future<void> _pumpReset(
         authRepositoryProvider.overrideWithValue(repo),
         authServiceProvider.overrideWithValue(auth),
         logbookReminderSchedulerProvider.overrideWithValue(_FakeScheduler()),
+        if (authController != null)
+          authControllerProvider.overrideWith(() => authController),
       ],
       child: MaterialApp.router(
         routerConfig: router,
@@ -64,6 +89,15 @@ Future<void> _pumpReset(
     ),
   );
   await tester.pumpAndSettle();
+  if (pushed) {
+    unawaited(
+      router
+          .push('/reset-password?email=student%40s.unikl.edu.my')
+          .then((_) {}),
+    );
+    await tester.pumpAndSettle();
+  }
+  return router;
 }
 
 Future<void> _enterFields(
@@ -320,5 +354,227 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expect(find.text('Reset Password'), findsWidgets);
+  });
+
+  testWidgets('locks code and Resend after verification', (tester) async {
+    when(
+      () => repo.verifyRecoveryCode(
+        email: 'student@s.unikl.edu.my',
+        code: '123456',
+      ),
+    ).thenAnswer((_) async => const Right(null));
+    when(() => repo.updatePassword(newPassword: 'newPass123')).thenAnswer(
+      (_) async => const Left(
+        AuthFailure(
+          'Password is known to be weak and easy to guess, please pick a stronger password.',
+        ),
+      ),
+    );
+    await _pumpReset(tester, repo: repo, auth: auth);
+
+    await _enterFields(
+      tester,
+      code: '123456',
+      password: 'newPass123',
+      confirm: 'newPass123',
+    );
+    await _tapSubmit(tester);
+    await tester.pumpAndSettle();
+
+    final codeField = tester.widget<TextField>(
+      find.descendant(
+        of: find.byKey(const Key('reset-code-field')),
+        matching: find.byType(TextField),
+      ),
+    );
+    expect(codeField.enabled, isFalse);
+    final passwordField = tester.widget<TextField>(
+      find.descendant(
+        of: find.byKey(const Key('reset-password-field')),
+        matching: find.byType(TextField),
+      ),
+    );
+    expect(passwordField.enabled, isTrue);
+    final resend = tester.widget<TextButton>(
+      find.widgetWithText(TextButton, 'Resend Code'),
+    );
+    expect(resend.onPressed, isNull);
+  });
+
+  testWidgets('retries final sign-out after update without re-updating', (
+    tester,
+  ) async {
+    final fakeAuth = _FakeAuthController(signedOut: false);
+    when(
+      () => repo.verifyRecoveryCode(
+        email: 'student@s.unikl.edu.my',
+        code: '123456',
+      ),
+    ).thenAnswer((_) async => const Right(null));
+    when(
+      () => repo.updatePassword(newPassword: 'newPass123'),
+    ).thenAnswer((_) async => const Right(null));
+    await _pumpReset(tester, repo: repo, auth: auth, authController: fakeAuth);
+
+    await _enterFields(
+      tester,
+      code: '123456',
+      password: 'newPass123',
+      confirm: 'newPass123',
+    );
+    await _tapSubmit(tester);
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text(
+        "Your password was updated, but we couldn't sign you out. Check your connection and try again.",
+      ),
+      findsOneWidget,
+    );
+    expect(find.byKey(const Key('reset-code-field')), findsOneWidget);
+    expect(fakeAuth.signOutCalls, 1);
+
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    fakeAuth.signedOut = true;
+    await _tapSubmit(tester);
+    await tester.pumpAndSettle();
+
+    expect(find.text('LOGIN reset=1'), findsOneWidget);
+    verify(() => repo.updatePassword(newPassword: 'newPass123')).called(1);
+    verify(
+      () => repo.verifyRecoveryCode(
+        email: 'student@s.unikl.edu.my',
+        code: '123456',
+      ),
+    ).called(1);
+    expect(fakeAuth.signOutCalls, 2);
+  });
+
+  testWidgets('Back to Sign In reports sign-out failure and stays', (
+    tester,
+  ) async {
+    final fakeAuth = _FakeAuthController(signedOut: false);
+    when(
+      () => repo.verifyRecoveryCode(
+        email: 'student@s.unikl.edu.my',
+        code: '123456',
+      ),
+    ).thenAnswer((_) async => const Right(null));
+    when(() => repo.updatePassword(newPassword: 'newPass123')).thenAnswer(
+      (_) async => const Left(
+        AuthFailure(
+          'Password is known to be weak and easy to guess, please pick a stronger password.',
+        ),
+      ),
+    );
+    await _pumpReset(tester, repo: repo, auth: auth, authController: fakeAuth);
+
+    await _enterFields(
+      tester,
+      code: '123456',
+      password: 'newPass123',
+      confirm: 'newPass123',
+    );
+    await _tapSubmit(tester);
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.text('Back to Sign In'));
+    await tester.tap(find.text('Back to Sign In'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text(
+        "We couldn't sign you out. Check your connection and try again.",
+      ),
+      findsOneWidget,
+    );
+    expect(find.byKey(const Key('reset-code-field')), findsOneWidget);
+    expect(fakeAuth.signOutCalls, 1);
+
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    fakeAuth.signedOut = true;
+    await tester.ensureVisible(find.text('Back to Sign In'));
+    await tester.tap(find.text('Back to Sign In'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('LOGIN reset=null'), findsOneWidget);
+    expect(fakeAuth.signOutCalls, 2);
+  });
+
+  testWidgets('system back is blocked while reset is in flight', (
+    tester,
+  ) async {
+    final verify = Completer<Result<void>>();
+    when(
+      () => repo.verifyRecoveryCode(
+        email: 'student@s.unikl.edu.my',
+        code: '123456',
+      ),
+    ).thenAnswer((_) => verify.future);
+    when(
+      () => repo.updatePassword(newPassword: 'newPass123'),
+    ).thenAnswer((_) async => const Right(null));
+    await _pumpReset(tester, repo: repo, auth: auth, pushed: true);
+
+    await _enterFields(
+      tester,
+      code: '123456',
+      password: 'newPass123',
+      confirm: 'newPass123',
+    );
+    await _tapSubmit(tester);
+
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+
+    expect(find.byKey(const Key('reset-code-field')), findsOneWidget);
+    expect(find.text('FORGOT'), findsNothing);
+    verifyNever(
+      () => repo.updatePassword(newPassword: any(named: 'newPassword')),
+    );
+
+    verify.complete(const Left(AuthFailure('Token has expired or is invalid')));
+    await tester.pumpAndSettle();
+    verifyNever(
+      () => repo.updatePassword(newPassword: any(named: 'newPassword')),
+    );
+  });
+
+  testWidgets('system back after verification cancels and signs out', (
+    tester,
+  ) async {
+    when(
+      () => repo.verifyRecoveryCode(
+        email: 'student@s.unikl.edu.my',
+        code: '123456',
+      ),
+    ).thenAnswer((_) async => const Right(null));
+    when(() => repo.updatePassword(newPassword: 'newPass123')).thenAnswer(
+      (_) async => const Left(
+        AuthFailure(
+          'Password is known to be weak and easy to guess, please pick a stronger password.',
+        ),
+      ),
+    );
+    await _pumpReset(tester, repo: repo, auth: auth, pushed: true);
+
+    await _enterFields(
+      tester,
+      code: '123456',
+      password: 'newPass123',
+      confirm: 'newPass123',
+    );
+    await _tapSubmit(tester);
+    await tester.pumpAndSettle();
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+
+    expect(find.text('FORGOT'), findsOneWidget);
+    verify(() => repo.signOut()).called(1);
   });
 }

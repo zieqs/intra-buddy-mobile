@@ -12,10 +12,13 @@ import 'package:intra_buddy_mobile_v2/src/features/auth/presentation/providers/p
 import 'package:intra_buddy_mobile_v2/src/features/logbook/presentation/logbook_reminder_planner.dart';
 import 'package:intra_buddy_mobile_v2/src/features/logbook/presentation/logbook_reminder_sync.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show User;
 
 class _MockAuthService extends Mock implements AuthService {}
 
 class _MockAuthRepository extends Mock implements AuthRepository {}
+
+class _MockSupabaseUser extends Mock implements User {}
 
 class _FakeScheduler implements LogbookReminderScheduler {
   List<ReminderWeek>? weeks;
@@ -266,5 +269,171 @@ void main() {
     verifyNever(() => repo.signOut());
     final state = container.read(passwordResetControllerProvider);
     expect(state.recoveryActive, isFalse);
+  });
+
+  test(
+    'cancelling during verification signs out the late session without updating the password',
+    () async {
+      final verifyCompleter = Completer<Result<void>>();
+      when(
+        () => repo.verifyRecoveryCode(
+          email: 'student@s.unikl.edu.my',
+          code: '123456',
+        ),
+      ).thenAnswer((_) => verifyCompleter.future);
+      when(
+        () => repo.updatePassword(newPassword: 'newPass123'),
+      ).thenAnswer((_) async => const Right(null));
+
+      final resetFuture = controller.resetPassword(
+        email: 'student@s.unikl.edu.my',
+        code: '123456',
+        newPassword: 'newPass123',
+      );
+      final cancelFuture = controller.cancel();
+      verifyCompleter.complete(const Right(null));
+      await resetFuture;
+      await cancelFuture;
+
+      verifyNever(
+        () => repo.updatePassword(newPassword: any(named: 'newPassword')),
+      );
+      verify(() => repo.signOut()).called(1);
+      final state = container.read(passwordResetControllerProvider);
+      expect(state.recoveryActive, isFalse);
+      expect(state.resetting, isFalse);
+    },
+  );
+
+  test(
+    'sign-out failure after update keeps recovery active and retries without re-updating',
+    () async {
+      when(
+        () => repo.verifyRecoveryCode(
+          email: 'student@s.unikl.edu.my',
+          code: '123456',
+        ),
+      ).thenAnswer((_) async => const Right(null));
+      when(
+        () => repo.updatePassword(newPassword: 'newPass123'),
+      ).thenAnswer((_) async => const Right(null));
+      when(
+        () => repo.signOut(),
+      ).thenAnswer((_) async => const Left(ServerFailure('offline')));
+      when(() => auth.currentUser).thenReturn(_MockSupabaseUser());
+
+      final first = await controller.resetPassword(
+        email: 'student@s.unikl.edu.my',
+        code: '123456',
+        newPassword: 'newPass123',
+      );
+
+      expect(
+        first,
+        "Your password was updated, but we couldn't sign you out. Check your connection and try again.",
+      );
+      var state = container.read(passwordResetControllerProvider);
+      expect(state.codeVerified, isTrue);
+      expect(state.passwordUpdated, isTrue);
+      expect(state.recoveryActive, isTrue);
+      expect(state.resetting, isFalse);
+
+      when(() => repo.signOut()).thenAnswer((_) async => const Right(null));
+      final second = await controller.resetPassword(
+        email: 'student@s.unikl.edu.my',
+        code: '123456',
+        newPassword: 'newPass123',
+      );
+
+      expect(second, isNull);
+      verify(
+        () => repo.verifyRecoveryCode(
+          email: 'student@s.unikl.edu.my',
+          code: '123456',
+        ),
+      ).called(1);
+      verify(() => repo.updatePassword(newPassword: 'newPass123')).called(1);
+      verify(() => repo.signOut()).called(2);
+      state = container.read(passwordResetControllerProvider);
+      expect(state.recoveryActive, isFalse);
+      expect(state.passwordUpdated, isFalse);
+      expect(state.codeVerified, isFalse);
+    },
+  );
+
+  test(
+    'cancel sign-out failure keeps the recovery session active and retryable',
+    () async {
+      when(
+        () => repo.verifyRecoveryCode(
+          email: 'student@s.unikl.edu.my',
+          code: '123456',
+        ),
+      ).thenAnswer((_) async => const Right(null));
+      when(() => repo.updatePassword(newPassword: 'newPass123')).thenAnswer(
+        (_) async => const Left(
+          AuthFailure(
+            'New password should be different from the old password.',
+          ),
+        ),
+      );
+      await controller.resetPassword(
+        email: 'student@s.unikl.edu.my',
+        code: '123456',
+        newPassword: 'newPass123',
+      );
+      when(() => auth.currentUser).thenReturn(_MockSupabaseUser());
+      when(
+        () => repo.signOut(),
+      ).thenAnswer((_) async => const Left(ServerFailure('offline')));
+
+      final error = await controller.cancel();
+
+      expect(
+        error,
+        "We couldn't sign you out. Check your connection and try again.",
+      );
+      var state = container.read(passwordResetControllerProvider);
+      expect(state.recoveryActive, isTrue);
+      expect(state.resetting, isFalse);
+
+      when(() => repo.signOut()).thenAnswer((_) async => const Right(null));
+      expect(await controller.cancel(), isNull);
+      state = container.read(passwordResetControllerProvider);
+      expect(state.recoveryActive, isFalse);
+      verify(() => repo.signOut()).called(2);
+    },
+  );
+
+  test('sendCode refuses to resend after the code is verified', () async {
+    when(
+      () => repo.verifyRecoveryCode(
+        email: 'student@s.unikl.edu.my',
+        code: '123456',
+      ),
+    ).thenAnswer((_) async => const Right(null));
+    when(() => repo.updatePassword(newPassword: 'newPass123')).thenAnswer(
+      (_) async => const Left(
+        AuthFailure(
+          'Password is known to be weak and easy to guess, please pick a stronger password.',
+        ),
+      ),
+    );
+    when(
+      () => repo.requestPasswordReset(email: 'student@s.unikl.edu.my'),
+    ).thenAnswer((_) async => const Right(null));
+    await controller.resetPassword(
+      email: 'student@s.unikl.edu.my',
+      code: '123456',
+      newPassword: 'newPass123',
+    );
+
+    final result = await controller.sendCode('student@s.unikl.edu.my');
+
+    expect(
+      result,
+      'Your code is already verified. Enter your new password or go back to Sign In.',
+    );
+    verifyNever(() => repo.requestPasswordReset(email: any(named: 'email')));
   });
 }

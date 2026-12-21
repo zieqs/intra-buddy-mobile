@@ -66,23 +66,50 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
   }
 
   Future<void> _backToSignIn() async {
-    await ref.read(passwordResetControllerProvider.notifier).cancel();
+    if (ref.read(passwordResetControllerProvider).resetting) return;
+    final error = await ref
+        .read(passwordResetControllerProvider.notifier)
+        .cancel();
     if (!mounted) return;
+    if (error != null) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(error)));
+      return;
+    }
     context.go('/login');
+  }
+
+  Future<void> _handleSystemBack() async {
+    if (ref.read(passwordResetControllerProvider).resetting) return;
+    final error = await ref
+        .read(passwordResetControllerProvider.notifier)
+        .cancel();
+    if (!mounted) return;
+    if (error != null) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(error)));
+      return;
+    }
+    if (context.canPop()) {
+      context.pop();
+    } else {
+      context.go('/login');
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(passwordResetControllerProvider);
     final busy = state.resetting || state.sendingCode;
+    final codeLocked = state.codeVerified || state.passwordUpdated;
 
     return PopScope(
+      canPop: false,
       onPopInvokedWithResult: (didPop, _) {
-        if (didPop) {
-          unawaited(
-            ref.read(passwordResetControllerProvider.notifier).cancel(),
-          );
-        }
+        if (didPop) return;
+        unawaited(_handleSystemBack());
       },
       child: Scaffold(
         body: SafeArea(
@@ -120,6 +147,7 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
                     TextFormField(
                       key: const Key('reset-code-field'),
                       controller: _codeController,
+                      enabled: !codeLocked,
                       keyboardType: TextInputType.number,
                       inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                       maxLength: AppConstants.passwordResetCodeLength,
@@ -230,7 +258,7 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
                     ),
                     const SizedBox(height: 16),
                     TextButton(
-                      onPressed: busy ? null : _resend,
+                      onPressed: busy || codeLocked ? null : _resend,
                       child: Text(
                         state.sendingCode ? 'Sending code…' : 'Resend Code',
                         style: const TextStyle(color: AppColors.primary),

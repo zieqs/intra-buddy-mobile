@@ -140,3 +140,19 @@ and add the code for mobile.
 - Manual verification note: with the dashboard template in place, request a
   code for a UAT account and complete the flow on a device (depends on the
   project mailer working).
+
+## Post-review amendments (2026-12-21)
+
+Applied after whole-branch review:
+
+- `PasswordResetState` adds `passwordUpdated` so a failed sign-out after a
+  successful password update can be retried without calling `updatePassword`
+  again; `cancel()` returns `Future<String?>` (`null` on success, user-facing
+  message on sign-out failure) and keeps `recoveryActive` until local sign-out
+  is confirmed.
+- `PasswordResetController` uses an operation generation counter and tracks
+  the active reset future: cancelling during verification prevents
+  `updatePassword` and signs out any late-created recovery session; system
+  back is blocked while a reset request is in flight.
+- Once `codeVerified` or `passwordUpdated` is true, the code field and Resend
+  are locked, and `sendCode` refuses to resend.
