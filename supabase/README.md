@@ -152,21 +152,31 @@ historical versions are already contained in the baseline.
 
 Password recovery in the mobile app uses Supabase Auth's recovery OTP with
 `verifyOTP(type: recovery)`. The project's **Reset Password** email template
-(Dashboard → Authentication → Email Templates → Reset Password) must include
-the 6-digit `{{ .Token }}` code **and** keep the existing
-`{{ .ConfirmationURL }}` link so the shared web dashboard's link flow keeps
-working:
+(Dashboard → Authentication → Email Templates → Reset Password) must show the
+6-digit `{{ .Token }}` code and no reset link. The template lives at
+`supabase/templates/recovery.html`:
 
 ```html
-<p>Your INTRA Buddy password reset code is <strong>{{ .Token }}</strong>.</p>
-<p>Enter it in the app to choose a new password. It expires in 1 hour.</p>
-<p>On the web dashboard, you can also <a href="{{ .ConfirmationURL }}">reset your password</a>.</p>
+<h2>Reset Your Password</h2>
+<p>Your INTRA Buddy password reset code is:</p>
+<p style="font-size: 28px; font-weight: 700; letter-spacing: 6px;">{{ .Token }}</p>
+<p>Enter this code in the INTRA Buddy app to choose a new password. It expires in 1 hour.</p>
+<p>If you didn't request a password reset, you can ignore this email.</p>
 ```
 
-- Email OTP length must be **6** (the app validates 6 digits).
+- Email OTP length must be **6** (the app validates 6 digits). The live
+  project had `otp_length = 8` and the default link template; on 2026-12-21
+  both were corrected via the Management API (OTP length 6, subject
+  `Your INTRA Buddy password reset code`, body above).
 - Delivery uses the project mailer; production deliverability depends on the
   production SMTP setup tracked in `todolist.md` #1.
-- A fresh environment needs the same template applied after Auth is configured.
+- A fresh environment needs the same template and `otp_length = 6` applied
+  after Auth is configured.
+- The web dashboard's login page currently has a placeholder "Forgot
+  password?" button with no handler, so the code-only template does not break
+  web reset. Its Auth Site URL is still `http://localhost:3000`; if the web app
+  later adds link-based recovery, re-add `{{ .ConfirmationURL }}` to this
+  template and configure a real Site URL / redirect allowlist.
 
 ## Verification
 

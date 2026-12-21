@@ -440,3 +440,10 @@ Applied after whole-branch review:
   `updatePassword` and signs out a late session; system back is blocked while
   resetting; code field and Resend lock once verified and `sendCode` refuses
   to resend. Covered by new controller and widget tests.
+- Live-config fix (2026-12-21): the project had the default link-only Reset
+  Password template pointing at `http://localhost:3000` and
+  `auth.email.otp_length = 8`. Applied a code-only template
+  (`supabase/templates/recovery.html` with `{{ .Token }}`) and set OTP length
+  to 6 via the Management API. Web login has no reset handler, so the link was
+  removed; re-add `{{ .ConfirmationURL }}` + a real Site URL if web adds link
+  recovery later. Task 7 docs updated accordingly.

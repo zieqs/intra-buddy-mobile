@@ -34,17 +34,23 @@ and breaks if the email is opened on a laptop.
 
 ## Supabase configuration (manual dashboard step)
 
-The project is shared with the web dashboard, so the "Reset Password" email
-template change must be **additive**: keep the existing link for the web app
-and add the code for mobile.
+The project is shared with the web dashboard. The web login has only a
+placeholder "Forgot password?" button with no handler, so the recovery template
+is **code-only** for the mobile app (no reset link):
 
 ```html
-<p>Your INTRA Buddy password reset code is <strong>{{ .Token }}</strong>.</p>
-<p>Enter it in the app to choose a new password. It expires in 1 hour.</p>
-<p>On the web dashboard, you can also <a href="{{ .ConfirmationURL }}">reset your password</a>.</p>
+<h2>Reset Your Password</h2>
+<p>Your INTRA Buddy password reset code is:</p>
+<p style="font-size: 28px; font-weight: 700; letter-spacing: 6px;">{{ .Token }}</p>
+<p>Enter this code in the INTRA Buddy app to choose a new password. It expires in 1 hour.</p>
+<p>If you didn't request a password reset, you can ignore this email.</p>
 ```
 
-- The code must be 6 digits (Supabase Auth setting; verify on the live project).
+- The code must be 6 digits (Supabase `auth.email.otp_length`). Applied live on
+  2026-12-21 (was 8) together with the template; a fresh environment must apply
+  both. If the web app later adds link-based recovery, re-add
+  `{{ .ConfirmationURL }}` and configure a real Auth Site URL (currently
+  `http://localhost:3000`).
 - Uses the same mailer as auth emails; production sendability depends on the
   production SMTP work in `todolist.md` #1.
 - Document the template in `supabase/README.md` so a fresh environment is
