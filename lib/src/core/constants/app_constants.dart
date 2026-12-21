@@ -9,4 +9,5 @@ class AppConstants {
   static const String studentEmailDomain = '@s.unikl.edu.my';
   static const int studentIdLength = 11;
   static const int minPasswordLength = 8;
+  static const int passwordResetCodeLength = 6;
 }
