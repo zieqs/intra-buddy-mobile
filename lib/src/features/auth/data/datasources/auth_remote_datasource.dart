@@ -33,6 +33,21 @@ class AuthRemoteDataSource {
     return authService.signOut();
   }
 
+  Future<void> requestPasswordReset({required String email}) {
+    return authService.requestPasswordReset(email);
+  }
+
+  Future<AuthResponse> verifyRecoveryCode({
+    required String email,
+    required String code,
+  }) {
+    return authService.verifyRecoveryCode(email: email, code: code);
+  }
+
+  Future<UserResponse> updatePassword({required String password}) {
+    return authService.updatePassword(password);
+  }
+
   User? get currentUser => authService.currentUser;
 
   Stream<AuthState> get authStateChanges => authService.authStateChanges;
