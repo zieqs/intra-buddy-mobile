@@ -7,9 +7,12 @@ import '../../../../app/ui/primary_button.dart';
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/providers/auth_state_provider.dart';
 import '../providers/auth_controller.dart';
+import '../providers/password_reset_controller.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
-  const LoginScreen({super.key});
+  final bool resetSuccess;
+
+  const LoginScreen({super.key, this.resetSuccess = false});
 
   @override
   ConsumerState<LoginScreen> createState() => _LoginScreenState();
@@ -20,6 +23,21 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _passwordController = TextEditingController();
   final _formKey = GlobalKey<FormState>();
   bool _obscurePassword = true;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.resetSuccess) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Password updated. Sign in with your new password.'),
+          ),
+        );
+      });
+    }
+  }
 
   @override
   void dispose() {
@@ -129,7 +147,23 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       return null;
                     },
                   ),
-                  const SizedBox(height: 24),
+                  const SizedBox(height: 8),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton(
+                      onPressed: () {
+                        ref
+                            .read(passwordResetControllerProvider.notifier)
+                            .clear();
+                        context.push('/forgot-password');
+                      },
+                      child: const Text(
+                        'Forgot password?',
+                        style: TextStyle(color: AppColors.primary),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
                   PrimaryButton(
                     label: 'Sign In',
                     loading: authCtrl.isLoading,
