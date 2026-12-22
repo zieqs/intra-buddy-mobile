@@ -81,4 +81,14 @@ void main() {
 
     expect(plan, isEmpty);
   });
+
+  test('schedules reminders for 18-week and 24-week final weeks', () {
+    final plan = planLogbookReminders(
+      weeks: [_week(18, '2027-07-05'), _week(24, '2027-08-16')],
+      now: DateTime(2027, 1, 1),
+    );
+
+    expect(plan.map((r) => r.weekNumber), [18, 24]);
+    expect(plan.map((r) => r.id), [5018, 5024]);
+  });
 }

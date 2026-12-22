@@ -10,6 +10,9 @@ import 'package:intra_buddy_mobile_v2/src/core/services/auth_service.dart';
 import 'package:intra_buddy_mobile_v2/src/features/checklist/domain/entities/checklist_item.dart';
 import 'package:intra_buddy_mobile_v2/src/features/checklist/domain/repositories/checklist_repository.dart';
 import 'package:intra_buddy_mobile_v2/src/features/checklist/presentation/providers/checklist_controller.dart';
+import 'package:intra_buddy_mobile_v2/src/features/enrollment/domain/entities/enrollment.dart';
+import 'package:intra_buddy_mobile_v2/src/features/enrollment/domain/repositories/enrollment_repository.dart';
+import 'package:intra_buddy_mobile_v2/src/features/enrollment/presentation/providers/enrollment_provider.dart';
 import 'package:intra_buddy_mobile_v2/src/features/journey/presentation/providers/journey_provider.dart';
 import 'package:intra_buddy_mobile_v2/src/features/logbook/domain/entities/logbook_week.dart';
 import 'package:intra_buddy_mobile_v2/src/features/logbook/domain/repositories/logbook_repository.dart';
@@ -38,16 +41,38 @@ class _FakeChecklistRepository implements ChecklistRepository {
   ) async => throw UnimplementedError();
 }
 
-class _FakeLogbookRepository implements LogbookRepository {
+class _FakeEnrollmentRepository implements EnrollmentRepository {
+  _FakeEnrollmentRepository(this.enrollment);
+
+  final Enrollment? enrollment;
+
   @override
-  Future<Result<List<LogbookWeek>>> loadExistingWeeks() async => Right([
-    LogbookWeek(
-      id: 1,
-      weekNumber: 1,
-      weekEndDate: DateTime(2026, 11, 8),
-      isSubmitted: false,
-    ),
-  ]);
+  Future<Result<Enrollment?>> currentFor(
+    String userId, {
+    DateTime? now,
+  }) async => Right(enrollment);
+
+  @override
+  Future<Result<Enrollment?>> openSemester() async => Right(enrollment);
+}
+
+class _FakeLogbookRepository implements LogbookRepository {
+  _FakeLogbookRepository({List<LogbookWeek>? weeks})
+    : weeks =
+          weeks ??
+          [
+            LogbookWeek(
+              id: 1,
+              weekNumber: 1,
+              weekEndDate: DateTime(2026, 11, 8),
+              isSubmitted: false,
+            ),
+          ];
+
+  final List<LogbookWeek> weeks;
+
+  @override
+  Future<Result<List<LogbookWeek>>> loadExistingWeeks() async => Right(weeks);
 
   @override
   Future<Result<List<LogbookWeek>>> loadWeeks() => loadExistingWeeks();
@@ -153,6 +178,54 @@ void main() {
     expect(scheduler.weeks!.single.weekNumber, 1);
     expect(scheduler.weeks!.single.endDate, DateTime(2026, 11, 8));
     expect(scheduler.weeks!.single.isSubmitted, isFalse);
+  });
+
+  test('uses the enrollment placement end for an 18-week journey', () async {
+    final auth = _MockAuthService();
+    final user = _MockUser();
+    when(() => user.id).thenReturn('student-1');
+    when(() => auth.currentUser).thenReturn(user);
+
+    final start = DateTime(2027, 3, 1);
+    final weeks = [
+      for (var week = 1; week <= 18; week++)
+        LogbookWeek(
+          id: week,
+          weekNumber: week,
+          weekEndDate: start.add(Duration(days: 7 * week)),
+          isSubmitted: false,
+        ),
+    ];
+    final scheduler = _FakeScheduler();
+    final container = ProviderContainer(
+      overrides: [
+        authServiceProvider.overrideWithValue(auth),
+        enrollmentRepositoryProvider.overrideWithValue(
+          _FakeEnrollmentRepository(
+            Enrollment(
+              semesterId: 2,
+              name: 'INTRA Semester March 2027',
+              startDate: start,
+              endDate: DateTime(2027, 8, 16),
+              isActive: true,
+              durationWeeks: 18,
+            ),
+          ),
+        ),
+        checklistRepositoryProvider.overrideWithValue(
+          _FakeChecklistRepository(),
+        ),
+        logbookRepositoryProvider.overrideWithValue(
+          _FakeLogbookRepository(weeks: weeks),
+        ),
+        logbookReminderSchedulerProvider.overrideWithValue(scheduler),
+      ],
+    );
+    addTearDown(container.dispose);
+
+    final journey = await container.read(journeyProvider.future);
+
+    expect(journey.semesterEnd, DateTime(2027, 7, 5));
   });
 
   test('reloads the journey when the signed-in account changes', () async {

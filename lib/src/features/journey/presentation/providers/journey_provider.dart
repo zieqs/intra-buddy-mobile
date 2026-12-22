@@ -44,8 +44,6 @@ final journeyProvider = FutureProvider<Journey>((ref) async {
 
   final semester = await _loadSemester(enrollmentRepo, userId);
   final checklistResult = await checklistRepo.loadChecklist();
-  // Seeds the 14 weeks when the account is new, so the journey never opens
-  // without a trail. Loading the weeks is idempotent.
   final weeksResult = await logbookRepo.loadWeeks();
 
   final checklist = checklistResult.fold((failure) => throw failure, (v) => v);
@@ -94,6 +92,6 @@ SemesterInfo _toSemesterInfo(Enrollment? enrollment) {
   return SemesterInfo(
     name: enrollment.name,
     start: enrollment.startDate,
-    end: enrollment.endDate,
+    end: enrollment.placementEnd,
   );
 }

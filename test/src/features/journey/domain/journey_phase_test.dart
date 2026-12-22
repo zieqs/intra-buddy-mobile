@@ -54,4 +54,29 @@ void main() {
   test('no phase and no due date falls back to before', () {
     expect(phaseFor(journeyItem(), null, null), JourneyChapterKind.before);
   });
+
+  test('an 18-week journey wraps up at its own placement end', () {
+    final start = DateTime(2027, 3, 1);
+    final placementEnd = DateTime(2027, 7, 5);
+    final journey = buildJourney(
+      checklist: [journeyItem(id: 1, phase: 'after', title: 'Final report')],
+      weeks: [
+        for (var week = 1; week <= 18; week++)
+          journeyWeek(
+            week,
+            start.add(Duration(days: 7 * week)),
+            submitted: true,
+          ),
+      ],
+      semesterStart: start,
+      semesterEnd: placementEnd,
+      now: DateTime(2027, 7, 6),
+    );
+
+    expect(journey.semesterEnd, placementEnd);
+    expect(journey.anchorKind, JourneyChapterKind.after);
+    final after = journey.chapterFor(JourneyChapterKind.after);
+    expect(after, isNotNull);
+    expect(after!.nodes.single.state, JourneyNodeState.open);
+  });
 }

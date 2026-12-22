@@ -16,39 +16,9 @@ class LogbookRemoteDataSource {
 
   String get _userId => authService.requireUserId();
 
-  Future<List<Map<String, dynamic>>> loadWeeks() async {
-    final semester = await _currentSemester();
-    if (semester == null) return [];
+  Future<List<Map<String, dynamic>>> loadWeeks() => loadExistingWeeks();
 
-    final existing = await _weeksFor(semester.semesterId);
-    if (existing.isNotEmpty) return existing;
-
-    final rows = List.generate(14, (i) {
-      final weekNumber = i + 1;
-      return {
-        'student_id': _userId,
-        'semester_id': semester.semesterId,
-        'week_number': weekNumber,
-        'week_end_date': semester.startDate
-            .add(Duration(days: 7 * weekNumber))
-            .toIso8601String()
-            .split('T')[0],
-        'is_submitted': false,
-      };
-    });
-
-    await supabase
-        .from('weekly_logbook_tracking')
-        .upsert(
-          rows,
-          onConflict: 'student_id,semester_id,week_number',
-          ignoreDuplicates: true,
-        );
-
-    return _weeksFor(semester.semesterId);
-  }
-
-  /// Read-only: never seeds rows. Used by the journey trail.
+  /// Read-only. Weeks are created by the server when a programme is applied.
   Future<List<Map<String, dynamic>>> loadExistingWeeks() async {
     final semester = await _currentSemester();
     if (semester == null) return [];
