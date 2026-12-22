@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../core/providers/auth_state_provider.dart';
 import 'navigation_keys.dart';
+import '../features/academic_profile/presentation/academic_profile_gate.dart';
 import '../features/auth/presentation/screens/login_screen.dart';
 import '../features/auth/presentation/screens/signup_screen.dart';
 import '../features/auth/presentation/screens/email_confirmation_screen.dart';
@@ -88,7 +89,9 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) {
           return EnrollmentGate(
-            child: StudentShell(navigationShell: navigationShell),
+            child: AcademicProfileGate(
+              child: StudentShell(navigationShell: navigationShell),
+            ),
           );
         },
         branches: [
