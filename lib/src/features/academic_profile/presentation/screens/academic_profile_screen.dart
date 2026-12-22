@@ -1,10 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../app/theme/app_colors.dart';
 import '../../../../app/ui/primary_button.dart';
+import '../../../../core/providers/dashboard_refresh_provider.dart';
+import '../../../../core/utils/coordinator_contact.dart';
+import '../../../auth/presentation/providers/auth_controller.dart';
 import '../../../enrollment/domain/entities/enrollment.dart';
 import '../../../enrollment/presentation/providers/enrollment_provider.dart';
+import '../../../journey/presentation/providers/journey_provider.dart';
+import '../../../logbook/presentation/providers/logbook_controller.dart';
+import '../../../profile/presentation/providers/profile_controller.dart';
 import '../../domain/entities/academic_programme.dart';
 import '../providers/academic_profile_provider.dart';
 import '../widgets/programme_picker.dart';
@@ -26,8 +33,12 @@ class _AcademicProfileScreenState extends ConsumerState<AcademicProfileScreen> {
   bool _saving = false;
 
   Future<void> _submit() async {
+    final options =
+        ref.read(academicProgrammesProvider).value ??
+        const <AcademicProgramme>[];
     final programme = _selected;
-    if (programme == null) {
+    if (programme == null ||
+        !options.any((option) => option.id == programme.id)) {
       setState(() => _selectionError = 'Please select your programme');
       return;
     }
@@ -40,20 +51,32 @@ class _AcademicProfileScreenState extends ConsumerState<AcademicProfileScreen> {
 
     final result = await ref
         .read(academicProfileRepositoryProvider)
-        .completeProfile(programme.id);
+        .completeProfile(
+          programme.id,
+          semesterId: widget.enrollment.semesterId,
+        );
     if (!mounted) return;
 
     result.fold(
       (failure) {
+        final programmeSet = failure.message.toLowerCase().contains(
+          'programme is already set',
+        );
         setState(() {
           _saving = false;
-          _error =
-              "We couldn't save your programme. Check your connection and try "
-              'again, or contact your coordinator.';
+          _error = programmeSet
+              ? 'Your current programme is not in the catalogue. Contact your '
+                    'coordinator to change it.'
+              : "We couldn't save your programme. Check your connection and "
+                    'try again, or contact your coordinator.';
         });
       },
       (_) {
         setState(() => _saving = false);
+        ref.read(dashboardRefreshProvider.notifier).trigger();
+        ref.invalidate(logbookControllerProvider);
+        ref.invalidate(journeyProvider);
+        ref.invalidate(profileControllerProvider);
         ref.invalidate(currentEnrollmentProvider);
       },
     );
@@ -62,6 +85,7 @@ class _AcademicProfileScreenState extends ConsumerState<AcademicProfileScreen> {
   @override
   Widget build(BuildContext context) {
     final programmes = ref.watch(academicProgrammesProvider);
+    final contact = configuredCoordinatorContact();
 
     return Scaffold(
       backgroundColor: context.page,
@@ -100,17 +124,37 @@ class _AcademicProfileScreenState extends ConsumerState<AcademicProfileScreen> {
                     ),
                   ],
                 ),
-                data: (options) => ProgrammePicker(
-                  programmes: options,
-                  selected: _selected,
-                  semesterStart: widget.enrollment.startDate,
-                  onChanged: (programme) {
-                    setState(() {
-                      _selected = programme;
-                      _selectionError = null;
-                    });
-                  },
-                ),
+                data: (options) {
+                  if (options.isEmpty) {
+                    return Column(
+                      children: [
+                        const Text('No programmes available'),
+                        const SizedBox(height: 8),
+                        TextButton(
+                          onPressed: () =>
+                              ref.invalidate(academicProgrammesProvider),
+                          child: const Text('Try again'),
+                        ),
+                      ],
+                    );
+                  }
+                  final selected =
+                      _selected != null &&
+                          options.any((p) => p.id == _selected!.id)
+                      ? _selected
+                      : null;
+                  return ProgrammePicker(
+                    programmes: options,
+                    selected: selected,
+                    semesterStart: widget.enrollment.startDate,
+                    onChanged: (programme) {
+                      setState(() {
+                        _selected = programme;
+                        _selectionError = null;
+                      });
+                    },
+                  );
+                },
               ),
               if (_selectionError != null) ...[
                 const SizedBox(height: 12),
@@ -135,7 +179,28 @@ class _AcademicProfileScreenState extends ConsumerState<AcademicProfileScreen> {
                 label: 'Continue',
                 loading: _saving,
                 loadingLabel: 'Saving…',
-                onPressed: programmes.hasValue && !_saving ? _submit : null,
+                onPressed:
+                    programmes.hasValue &&
+                        (programmes.value?.isNotEmpty ?? false) &&
+                        !_saving
+                    ? _submit
+                    : null,
+              ),
+              if (contact != null) ...[
+                const SizedBox(height: 8),
+                TextButton.icon(
+                  onPressed: () =>
+                      launchUrl(contact, mode: LaunchMode.externalApplication),
+                  icon: const Icon(Icons.support_agent_outlined),
+                  label: const Text('Contact coordinator'),
+                ),
+              ],
+              const SizedBox(height: 8),
+              TextButton(
+                onPressed: _saving
+                    ? null
+                    : () => ref.read(authControllerProvider.notifier).signOut(),
+                child: Text('Sign out', style: TextStyle(color: context.muted)),
               ),
             ],
           ),

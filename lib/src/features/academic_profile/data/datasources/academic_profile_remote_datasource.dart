@@ -13,10 +13,13 @@ class AcademicProfileRemoteDataSource {
         .toList();
   }
 
-  Future<void> completeProfile(int programmeId) async {
+  Future<void> completeProfile(int programmeId, {int? semesterId}) async {
     await _supabase.rpc(
       'complete_academic_profile',
-      params: {'p_programme_id': programmeId},
+      params: {
+        'p_programme_id': programmeId,
+        'p_semester_id': ?semesterId,
+      },
     );
   }
 }

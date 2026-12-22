@@ -33,9 +33,12 @@ class AcademicProfileRepositoryImpl implements AcademicProfileRepository {
   }
 
   @override
-  Future<Result<void>> completeProfile(int programmeId) async {
+  Future<Result<void>> completeProfile(
+    int programmeId, {
+    int? semesterId,
+  }) async {
     try {
-      await _dataSource.completeProfile(programmeId);
+      await _dataSource.completeProfile(programmeId, semesterId: semesterId);
       return const Right(null);
     } on PostgrestException catch (e) {
       return Left(ServerFailure(e.message));

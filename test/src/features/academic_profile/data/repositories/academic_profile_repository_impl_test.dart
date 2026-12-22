@@ -71,17 +71,19 @@ void main() {
   });
 
   group('completeProfile', () {
-    test('delegates the programme id to the datasource', () async {
-      when(() => dataSource.completeProfile(11)).thenAnswer((_) async {});
+    test('delegates the programme id and semester to the datasource', () async {
+      when(
+        () => dataSource.completeProfile(11, semesterId: 2),
+      ).thenAnswer((_) async {});
 
-      final result = await repository.completeProfile(11);
+      final result = await repository.completeProfile(11, semesterId: 2);
 
       expect(result.isRight(), isTrue);
-      verify(() => dataSource.completeProfile(11)).called(1);
+      verify(() => dataSource.completeProfile(11, semesterId: 2)).called(1);
     });
 
     test('uses the PostgrestException message in ServerFailure', () async {
-      when(() => dataSource.completeProfile(11)).thenThrow(
+      when(() => dataSource.completeProfile(11, semesterId: 2)).thenThrow(
         const PostgrestException(
           message:
               'Your programme is already set. Contact your coordinator to change it.',
@@ -89,7 +91,7 @@ void main() {
         ),
       );
 
-      final result = await repository.completeProfile(11);
+      final result = await repository.completeProfile(11, semesterId: 2);
 
       final failure = result.fold((failure) => failure, (_) => null);
       expect(failure, isA<ServerFailure>());
@@ -100,9 +102,11 @@ void main() {
     });
 
     test('maps unexpected errors to ServerFailure', () async {
-      when(() => dataSource.completeProfile(11)).thenThrow(Exception('boom'));
+      when(
+        () => dataSource.completeProfile(11, semesterId: 2),
+      ).thenThrow(Exception('boom'));
 
-      final result = await repository.completeProfile(11);
+      final result = await repository.completeProfile(11, semesterId: 2);
 
       final failure = result.fold((failure) => failure, (_) => null);
       expect(failure, isA<ServerFailure>());

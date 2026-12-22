@@ -218,6 +218,33 @@ void main() {
       expect(find.text('Please enter your full name'), findsOneWidget);
     });
 
+    testWidgets('handles empty programme options with retry', (tester) async {
+      var calls = 0;
+      await _pumpSignup(
+        tester,
+        programmes: () async {
+          calls++;
+          return calls == 1 ? const <AcademicProgramme>[] : const [_bse, _bns];
+        },
+      );
+
+      await _fillStep1(tester);
+      await _tapNext(tester);
+
+      expect(find.text('No programmes available'), findsOneWidget);
+      expect(find.text('Try again'), findsOneWidget);
+      final next = tester.widget<ElevatedButton>(
+        find.widgetWithText(ElevatedButton, 'NEXT'),
+      );
+      expect(next.onPressed, isNull);
+
+      await tester.ensureVisible(find.text('Try again'));
+      await tester.tap(find.text('Try again'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('BSE2 — 18 weeks'), findsOneWidget);
+    });
+
     testWidgets('shows a retry when programmes fail to load', (tester) async {
       await _pumpSignup(
         tester,

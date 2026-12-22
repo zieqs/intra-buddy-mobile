@@ -6,5 +6,8 @@ abstract class AcademicProfileRepository {
   Future<Result<List<AcademicProgramme>>> loadProgrammes();
 
   /// Applies [programmeId] to the signed-in student's profile and enrollment.
-  Future<Result<void>> completeProfile(int programmeId);
+  ///
+  /// [semesterId] selects the enrollment to repair when the student has more
+  /// than one semester row.
+  Future<Result<void>> completeProfile(int programmeId, {int? semesterId});
 }

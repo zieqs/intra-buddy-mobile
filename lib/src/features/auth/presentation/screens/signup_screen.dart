@@ -64,7 +64,12 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
   }
 
   void _nextFromProgramme() {
-    if (_selectedProgramme == null) {
+    final options =
+        ref.read(academicProgrammesProvider).value ??
+        const <AcademicProgramme>[];
+    final selected = _selectedProgramme;
+    if (selected == null ||
+        !options.any((programme) => programme.id == selected.id)) {
       setState(() => _programmeError = 'Please select your programme');
       return;
     }
@@ -281,17 +286,36 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
               ),
             ],
           ),
-          data: (options) => ProgrammePicker(
-            programmes: options,
-            selected: _selectedProgramme,
-            semesterStart: semesterStart,
-            onChanged: (programme) {
-              setState(() {
-                _selectedProgramme = programme;
-                _programmeError = null;
-              });
-            },
-          ),
+          data: (options) {
+            if (options.isEmpty) {
+              return Column(
+                children: [
+                  const Text('No programmes available'),
+                  const SizedBox(height: 8),
+                  TextButton(
+                    onPressed: () => ref.invalidate(academicProgrammesProvider),
+                    child: const Text('Try again'),
+                  ),
+                ],
+              );
+            }
+            final selected =
+                _selectedProgramme != null &&
+                    options.any((p) => p.id == _selectedProgramme!.id)
+                ? _selectedProgramme
+                : null;
+            return ProgrammePicker(
+              programmes: options,
+              selected: selected,
+              semesterStart: semesterStart,
+              onChanged: (programme) {
+                setState(() {
+                  _selectedProgramme = programme;
+                  _programmeError = null;
+                });
+              },
+            );
+          },
         ),
         if (_programmeError != null) ...[
           const SizedBox(height: 12),
@@ -315,7 +339,11 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
             Expanded(
               flex: 2,
               child: ElevatedButton(
-                onPressed: programmes.hasValue ? _nextFromProgramme : null,
+                onPressed:
+                    programmes.hasValue &&
+                        (programmes.value?.isNotEmpty ?? false)
+                    ? _nextFromProgramme
+                    : null,
                 child: const Text('NEXT'),
               ),
             ),

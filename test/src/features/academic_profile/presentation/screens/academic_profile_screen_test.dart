@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intra_buddy_mobile_v2/src/app/theme/app_theme.dart';
+import 'package:intra_buddy_mobile_v2/src/app/ui/primary_button.dart';
 import 'package:intra_buddy_mobile_v2/src/core/errors/failures.dart';
 import 'package:intra_buddy_mobile_v2/src/features/academic_profile/domain/entities/academic_programme.dart';
 import 'package:intra_buddy_mobile_v2/src/features/academic_profile/domain/repositories/academic_profile_repository.dart';
@@ -33,11 +34,17 @@ const _programmes = [
 ];
 
 class _FakeAcademicProfileRepository implements AcademicProfileRepository {
-  _FakeAcademicProfileRepository({this.completer, this.failCompletion = false});
+  _FakeAcademicProfileRepository({
+    this.completer,
+    this.failCompletion = false,
+    this.failureMessage = 'offline',
+  });
 
   final Completer<void>? completer;
   final bool failCompletion;
+  final String failureMessage;
   int? completedProgrammeId;
+  int? completedSemesterId;
   int loadCalls = 0;
 
   @override
@@ -47,11 +54,15 @@ class _FakeAcademicProfileRepository implements AcademicProfileRepository {
   }
 
   @override
-  Future<Result<void>> completeProfile(int programmeId) async {
+  Future<Result<void>> completeProfile(
+    int programmeId, {
+    int? semesterId,
+  }) async {
     completedProgrammeId = programmeId;
+    completedSemesterId = semesterId;
     final gate = completer;
     if (gate != null) await gate.future;
-    if (failCompletion) return const Left(ServerFailure('offline'));
+    if (failCompletion) return Left(ServerFailure(failureMessage));
     return const Right(null);
   }
 }
@@ -117,6 +128,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(repository.completedProgrammeId, 11);
+    expect(repository.completedSemesterId, 2);
   });
 
   testWidgets('disables continue while saving', (tester) async {
@@ -156,6 +168,57 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('18 weeks'), findsOneWidget);
+  });
+
+  testWidgets('shows coordinator guidance and sign out for a set programme', (
+    tester,
+  ) async {
+    final repository = _FakeAcademicProfileRepository(
+      failCompletion: true,
+      failureMessage:
+          'Your programme is already set. Contact your coordinator to change it.',
+    );
+    await _pump(tester, repository: repository);
+
+    await tester.tap(find.text('BSE2 — 18 weeks'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Continue'));
+    await tester.tap(find.text('Continue'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text(
+        'Your current programme is not in the catalogue. Contact your coordinator to change it.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Sign out'), findsOneWidget);
+  });
+
+  testWidgets('handles empty programme options with retry', (tester) async {
+    final repository = _FakeAcademicProfileRepository();
+    var calls = 0;
+    await _pump(
+      tester,
+      repository: repository,
+      programmes: () async {
+        calls++;
+        return calls == 1 ? const <AcademicProgramme>[] : _programmes;
+      },
+    );
+
+    expect(find.text('No programmes available'), findsOneWidget);
+    expect(find.text('Try again'), findsOneWidget);
+    final button = tester.widget<PrimaryButton>(
+      find.widgetWithText(PrimaryButton, 'Continue'),
+    );
+    expect(button.onPressed, isNull);
+
+    await tester.ensureVisible(find.text('Try again'));
+    await tester.tap(find.text('Try again'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('BSE2 — 18 weeks'), findsOneWidget);
   });
 
   testWidgets('offers retry when programmes fail to load', (tester) async {
