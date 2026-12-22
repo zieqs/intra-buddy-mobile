@@ -57,6 +57,7 @@ The live project is the source of truth right now.
 | 20261222114654 | apply_programme_to_enrollment | yes |
 | 20261222114915 | programme_management_and_dashboard | yes |
 | 20261222115006 | normalize_legacy_duration_and_dashboard_counts | yes |
+| 20261222120238 | fix_programme_repair_target_and_validation | yes |
 
 ## Security changes already applied
 
