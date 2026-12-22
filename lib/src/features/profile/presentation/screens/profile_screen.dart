@@ -214,6 +214,13 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                         const Divider(height: 1, indent: 16, endIndent: 16),
                         _profileField(
                           context: context,
+                          label: 'Programme',
+                          value: profile.programmeShortName ?? 'Not set',
+                          icon: Icons.school_outlined,
+                        ),
+                        const Divider(height: 1, indent: 16, endIndent: 16),
+                        _profileField(
+                          context: context,
                           label: 'Phone Number',
                           value: profile.phoneNumber ?? 'Not set',
                           icon: Icons.phone_outlined,

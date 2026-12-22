@@ -105,6 +105,17 @@ class SemesterCard extends StatelessWidget {
                           style: Theme.of(context).textTheme.bodyMedium
                               ?.copyWith(color: context.muted),
                         ),
+                        if (semester.durationWeeks != null) ...[
+                          const SizedBox(height: 2),
+                          Text(
+                            '${semester.durationWeeks}-week mode',
+                            style: Theme.of(context).textTheme.bodySmall
+                                ?.copyWith(
+                                  color: AppColors.primary,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                          ),
+                        ],
                       ],
                     ],
                   ),

@@ -5,6 +5,7 @@ class StudentProfile {
   final String? studentId;
   final String? phoneNumber;
   final String? avatarUrl;
+  final String? programmeShortName;
 
   const StudentProfile({
     required this.id,
@@ -13,5 +14,6 @@ class StudentProfile {
     this.studentId,
     this.phoneNumber,
     this.avatarUrl,
+    this.programmeShortName,
   });
 }

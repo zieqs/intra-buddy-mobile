@@ -21,6 +21,7 @@ class ProfileRepositoryImpl implements ProfileRepository {
           studentId: data['student_id'] as String?,
           phoneNumber: data['phone_number'] as String?,
           avatarUrl: data['avatar_url'] as String?,
+          programmeShortName: data['programme_short_name'] as String?,
         ),
       );
     } catch (e) {
@@ -46,6 +47,7 @@ class ProfileRepositoryImpl implements ProfileRepository {
           studentId: data['student_id'] as String?,
           phoneNumber: data['phone_number'] as String?,
           avatarUrl: data['avatar_url'] as String?,
+          programmeShortName: data['programme_short_name'] as String?,
         ),
       );
     } catch (e) {

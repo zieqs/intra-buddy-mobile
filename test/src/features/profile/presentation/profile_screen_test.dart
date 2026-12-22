@@ -118,6 +118,27 @@ void main() {
     expect(find.text('INTRA Session 1 2026/2027'), findsOneWidget);
   });
 
+  testWidgets('shows the student programme', (tester) async {
+    final router = _router();
+    addTearDown(router.dispose);
+    await _pumpProfile(
+      tester,
+      router,
+      repository: _FakeProfileRepository(
+        profile: const StudentProfile(
+          id: 'u1',
+          email: 'student@s.unikl.edu.my',
+          fullName: 'Aisyah Abdullah',
+          studentId: 'B032310001',
+          programmeShortName: 'BSE',
+        ),
+      ),
+    );
+
+    expect(find.text('Programme'), findsOneWidget);
+    expect(find.text('BSE'), findsOneWidget);
+  });
+
   testWidgets('orders personal details before session and links', (
     tester,
   ) async {

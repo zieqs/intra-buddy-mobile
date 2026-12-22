@@ -30,6 +30,30 @@ void main() {
     expect(find.text('8 Feb 2027 – 14 Jun 2027'), findsOneWidget);
   });
 
+  testWidgets(
+    'shows the 24-week INTRA mode when the enrollment has a duration',
+    (tester) async {
+      final enrollment = Enrollment(
+        semesterId: 2,
+        name: 'INTRA Semester March 2027',
+        startDate: DateTime(2027, 3, 1),
+        endDate: DateTime(2027, 8, 16),
+        durationWeeks: 24,
+      );
+      await _pump(tester, SemesterCard(enrollment: enrollment));
+
+      expect(find.text('24-week mode'), findsOneWidget);
+    },
+  );
+
+  testWidgets('does not show a mode when the enrollment has no duration', (
+    tester,
+  ) async {
+    await _pump(tester, SemesterCard(enrollment: _enrollment()));
+
+    expect(find.textContaining('-week mode'), findsNothing);
+  });
+
   testWidgets('explains when no session is assigned', (tester) async {
     await _pump(tester, const SemesterCard());
 
