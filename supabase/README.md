@@ -55,6 +55,8 @@ The live project is the source of truth right now.
 | 20261217003936 | drop_legacy_signup_trigger_stubs | yes |
 | 20261222114534 | academic_programme_duration | yes |
 | 20261222114654 | apply_programme_to_enrollment | yes |
+| 20261222114915 | programme_management_and_dashboard | yes |
+| 20261222115006 | normalize_legacy_duration_and_dashboard_counts | yes |
 
 ## Security changes already applied
 
