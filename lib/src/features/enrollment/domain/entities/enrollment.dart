@@ -9,6 +9,7 @@ class Enrollment {
     required this.startDate,
     required this.endDate,
     this.isActive = false,
+    this.durationWeeks,
   });
 
   final int semesterId;
@@ -16,6 +17,13 @@ class Enrollment {
   final DateTime startDate;
   final DateTime endDate;
   final bool isActive;
+  final int? durationWeeks;
+
+  /// The student's own INTRA end date. Falls back to the semester end when a
+  /// duration has not been assigned yet.
+  DateTime get placementEnd => durationWeeks == null
+      ? endDate
+      : startDate.add(Duration(days: 7 * durationWeeks!));
 
   bool contains(DateTime date) {
     final day = DateTime(date.year, date.month, date.day);

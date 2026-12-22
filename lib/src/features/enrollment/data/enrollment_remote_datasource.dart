@@ -5,13 +5,14 @@ import '../domain/pick_current_enrollment.dart';
 
 /// Maps a `semesters` row (or the `get_open_semester` RPC row) to an
 /// [Enrollment].
-Enrollment enrollmentFromRow(Map<String, dynamic> row) {
+Enrollment enrollmentFromRow(Map<String, dynamic> row, {int? durationWeeks}) {
   return Enrollment(
     semesterId: row['id'] as int,
     name: row['name'] as String,
     startDate: DateTime.parse(row['start_date'] as String),
     endDate: DateTime.parse(row['end_date'] as String),
     isActive: row['is_active'] as bool? ?? false,
+    durationWeeks: durationWeeks,
   );
 }
 
@@ -31,13 +32,14 @@ class EnrollmentRemoteDataSource {
   }) async {
     final enrollments = await _supabase
         .from('student_semesters')
-        .select('semester_id')
+        .select('semester_id, duration_weeks')
         .eq('student_id', userId);
 
-    final semesterIds = enrollments
-        .map((row) => row['semester_id'] as int)
-        .toSet()
-        .toList();
+    final durationBySemester = <int, int?>{
+      for (final row in enrollments)
+        row['semester_id'] as int: row['duration_weeks'] as int?,
+    };
+    final semesterIds = durationBySemester.keys.toList();
     if (semesterIds.isEmpty) return null;
 
     final semesters = await _supabase
@@ -46,7 +48,14 @@ class EnrollmentRemoteDataSource {
         .inFilter('id', semesterIds);
 
     return pickCurrentEnrollment(
-      semesters.map(enrollmentFromRow).toList(),
+      semesters
+          .map(
+            (row) => enrollmentFromRow(
+              row,
+              durationWeeks: durationBySemester[row['id'] as int],
+            ),
+          )
+          .toList(),
       now ?? DateTime.now(),
     );
   }
