@@ -10,15 +10,17 @@ migration history. Do not run `supabase db push` against the linked project
 until the chain is reconciled; it would try to re-apply migrations that have
 already run and create duplicate history entries.
 
-Two problems:
-
-1. **Seven applied migrations have no file in this folder.**
-2. **Seven files use a different timestamp** from the version recorded in
-   `supabase_migrations.schema_migrations`.
+Current state (2026-12-17): the live project has **29 applied migrations**
+while this folder has **15 SQL files**; 14 web-owned migrations exist only in
+the live history and 7 older repo filenames still use different timestamps.
+The previously manual migrations `20261121060000_curate_faq_content` and
+`20261216090000_harden_signup_role` were verified live and recorded in
+`supabase_migrations.schema_migrations`; the three 20261217 hardening
+migrations were applied through the migration runner and match the repo.
 
 The live project is the source of truth right now.
 
-### Applied history (`supabase_migrations.schema_migrations`)
+### Applied history (`supabase_migrations.schema_migrations` as of 2026-12-17)
 
 | Version | Name | In repo |
 |---|---|---|
@@ -39,6 +41,18 @@ The live project is the source of truth right now.
 | 20261111053829 | registration_open | yes |
 | 20261118141803 | harden_definer_functions | yes |
 | 20261118141859 | revoke_anon_dashboard_rpc | yes |
+| 20261121043731 | coordinator_dashboard_overview | no |
+| 20261121051944 | dashboard_logbook_trend | no |
+| 20261121060000 | curate_faq_content | yes |
+| 20261122004555 | dashboard_logbook_week_numbers | no |
+| 20261122021817 | semester_registration_deadline | no |
+| 20261125164921 | student_academic_and_internship_details | no |
+| 20261126141020 | academic_programmes | no |
+| 20261126141920 | complete_academic_profile | no |
+| 20261216090000 | harden_signup_role | yes |
+| 20261217003703 | harden_storage_policies_and_buckets | yes |
+| 20261217003731 | harden_rls_privileges_and_helpers | yes |
+| 20261217003936 | drop_legacy_signup_trigger_stubs | yes |
 
 ## Security changes already applied
 
@@ -50,15 +64,37 @@ The live project is the source of truth right now.
 - `anon` no longer has `EXECUTE`; `authenticated` keeps it with the guard.
 
 The signup trigger does not use `public.handle_new_user`; it calls
-`private.handle_new_user`, which was already hardened (`search_path = ''`,
-`ON CONFLICT`, registration-open enrollment). The public
-`handle_new_user` and `handle_new_auth_user` functions are unused duplicates
-(no triggers reference them) and can be dropped in a cleanup migration.
+`private.handle_new_user`, which is hardened (`search_path = ''`,
+`ON CONFLICT`, registration-open enrollment, forced student role). The unused
+public duplicates `public.handle_new_user` and `public.handle_new_auth_user`
+were dropped by `20261217003936`.
+
+**20261216090000** hardens the signup trigger so self-registration always
+creates a `student` and never copies a client-supplied role.
+
+**20261217003703 / 20261217003731 / 20261217003936**:
+
+- `student-documents` bucket enforces 5 MB and a common document/image MIME
+  list; `broadcast-media` uploads/deletes require coordinator/super_coordinator
+  roles and owner folder (or super coordinator) rules; coordinator document
+  viewing includes super coordinators.
+- Client INSERT policies on `public.users` only permit inserting one's own
+  `student` row; `notifications` UPDATE grants for `authenticated` are limited
+  to `is_read` and `archived_at`, and `anon` write grants were removed.
+- `is_coordinator()` includes `super_coordinator` and pins `search_path`;
+  `get_open_semester()` applies the signup trigger's end-date rule;
+  students/anon only read published FAQs.
+- Legacy duplicate signup trigger stubs were dropped.
+
+Remaining auth/domain hardening still needs web-repo coordination: coordinator
+accounts use a non-student domain, so email-domain enforcement needs a trusted
+server-created marker from the dashboard before a signup rejection trigger can
+be applied.
 
 ## Baseline a new environment (recommended)
 
-Requires the Supabase CLI and the project's database password. The CLI may
-also need Docker for `db dump`, depending on its version.
+Requires the Supabase CLI, Docker (used by `db dump`), and the project's
+database password. The baseline snapshot has **not** been captured yet.
 
 ```bash
 supabase login
@@ -111,6 +147,36 @@ supabase migration repair --status applied 20260706030408
 
 On a **new** project, apply only the baseline and the new migrations; the
 historical versions are already contained in the baseline.
+
+## Password recovery email template
+
+Password recovery in the mobile app uses Supabase Auth's recovery OTP with
+`verifyOTP(type: recovery)`. The project's **Reset Password** email template
+(Dashboard → Authentication → Email Templates → Reset Password) must show the
+6-digit `{{ .Token }}` code and no reset link. The template lives at
+`supabase/templates/recovery.html`:
+
+```html
+<h2>Reset Your Password</h2>
+<p>Your INTRA Buddy password reset code is:</p>
+<p style="font-size: 28px; font-weight: 700; letter-spacing: 6px;">{{ .Token }}</p>
+<p>Enter this code in the INTRA Buddy app to choose a new password. It expires in 1 hour.</p>
+<p>If you didn't request a password reset, you can ignore this email.</p>
+```
+
+- Email OTP length must be **6** (the app validates 6 digits). The live
+  project had `otp_length = 8` and the default link template; on 2026-12-21
+  both were corrected via the Management API (OTP length 6, subject
+  `Your INTRA Buddy password reset code`, body above).
+- Delivery uses the project mailer; production deliverability depends on the
+  production SMTP setup tracked in `todolist.md` #1.
+- A fresh environment needs the same template and `otp_length = 6` applied
+  after Auth is configured.
+- The web dashboard's login page currently has a placeholder "Forgot
+  password?" button with no handler, so the code-only template does not break
+  web reset. Its Auth Site URL is still `http://localhost:3000`; if the web app
+  later adds link-based recovery, re-add `{{ .ConfirmationURL }}` to this
+  template and configure a real Site URL / redirect allowlist.
 
 ## Verification
 

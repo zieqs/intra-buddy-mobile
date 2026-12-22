@@ -109,30 +109,38 @@ class _CopyButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: () {
-        Clipboard.setData(ClipboardData(text: copyText));
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Copied'),
-            duration: Duration(seconds: 2),
-          ),
-        );
-      },
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(Icons.copy, size: 16, color: context.muted),
-          const SizedBox(width: 4),
-          Text(
-            'Copy',
-            style: TextStyle(
-              fontSize: 12,
-              color: context.muted,
-              fontWeight: FontWeight.w500,
+    return Semantics(
+      button: true,
+      label: 'Copy answer',
+      child: InkWell(
+        onTap: () {
+          Clipboard.setData(ClipboardData(text: copyText));
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Copied'),
+              duration: Duration(seconds: 2),
             ),
+          );
+        },
+        borderRadius: BorderRadius.circular(8),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.copy, size: 16, color: context.muted),
+              const SizedBox(width: 4),
+              Text(
+                'Copy',
+                style: TextStyle(
+                  fontSize: 12,
+                  color: context.muted,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }

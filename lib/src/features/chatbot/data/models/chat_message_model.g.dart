@@ -13,7 +13,7 @@ ChatMessageModel _$ChatMessageModelFromJson(Map<String, dynamic> json) =>
       role: json['role'] as String,
       content: json['content'] as String,
       matchedFaqId: (json['matched_faq_id'] as num?)?.toInt(),
-      createdAt: DateTime.parse(json['created_at'] as String),
+      createdAt: parseJsonDateTime(json['created_at']),
     );
 
 Map<String, dynamic> _$ChatMessageModelToJson(ChatMessageModel instance) =>

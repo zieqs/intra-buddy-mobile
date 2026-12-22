@@ -10,10 +10,18 @@ class _MockGoTrueClient extends Mock implements GoTrueClient {}
 
 class _MockUser extends Mock implements User {}
 
+class _MockAuthResponse extends Mock implements AuthResponse {}
+
+class _MockUserResponse extends Mock implements UserResponse {}
+
 void main() {
   late _MockSupabaseClient client;
   late _MockGoTrueClient auth;
   late AuthService service;
+
+  setUpAll(() {
+    registerFallbackValue(UserAttributes());
+  });
 
   setUp(() {
     client = _MockSupabaseClient();
@@ -56,6 +64,56 @@ void main() {
           ),
         ),
       );
+    });
+  });
+
+  group('password recovery', () {
+    test('requestPasswordReset trims the email', () async {
+      when(() => auth.resetPasswordForEmail(any())).thenAnswer((_) async {});
+
+      await service.requestPasswordReset(' student@s.unikl.edu.my ');
+
+      verify(
+        () => auth.resetPasswordForEmail('student@s.unikl.edu.my'),
+      ).called(1);
+    });
+
+    test('verifyRecoveryCode sends a recovery OTP', () async {
+      final response = _MockAuthResponse();
+      when(
+        () => auth.verifyOTP(
+          email: 'student@s.unikl.edu.my',
+          token: '123456',
+          type: OtpType.recovery,
+        ),
+      ).thenAnswer((_) async => response);
+
+      final result = await service.verifyRecoveryCode(
+        email: ' student@s.unikl.edu.my ',
+        code: ' 123456 ',
+      );
+
+      expect(result, same(response));
+      verify(
+        () => auth.verifyOTP(
+          email: 'student@s.unikl.edu.my',
+          token: '123456',
+          type: OtpType.recovery,
+        ),
+      ).called(1);
+    });
+
+    test('updatePassword sends a password attribute', () async {
+      when(
+        () => auth.updateUser(any()),
+      ).thenAnswer((_) async => _MockUserResponse());
+
+      await service.updatePassword('newPass123');
+
+      final captured = verify(
+        () => auth.updateUser(captureAny()),
+      ).captured.single;
+      expect((captured as UserAttributes).password, 'newPass123');
     });
   });
 }

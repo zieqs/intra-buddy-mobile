@@ -42,7 +42,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       _journeyUserId = userId;
       _lastJourney = null;
     }
-    if (!journeyAsync.isLoading) {
+    // Riverpod keeps the previous value in AsyncLoading/AsyncError. Never
+    // adopt that retained value, or a failed load for a new account would
+    // display the previous account's journey.
+    if (!journeyAsync.isLoading && !journeyAsync.hasError) {
       _lastJourney = journeyAsync.value ?? _lastJourney;
     }
     final journey = _lastJourney;
@@ -132,19 +135,45 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     );
 
     var failed = false;
+    var refreshFailed = false;
     Journey? updated;
     try {
       await ref.read(checklistControllerProvider.future);
-      await ref
+      final ok = await ref
           .read(checklistControllerProvider.notifier)
           .toggleItem(sourceId, action == MilestoneAction.complete);
 
-      if (ref.read(checklistControllerProvider).hasError) {
+      if (!ok) {
         failed = true;
       } else {
         ref.invalidate(journeyProvider);
-        updated = await ref.read(journeyProvider.future);
+        try {
+          final reloaded = await ref.read(journeyProvider.future);
+          updated = reloaded;
+          final expected = action == MilestoneAction.complete;
+          final updatedNode = _findNode(reloaded, node.id);
+          if (updatedNode == null || updatedNode.isCompleted != expected) {
+            failed = true;
+            updated = null;
+          }
+        } catch (error, stackTrace) {
+          refreshFailed = true;
+          updated = null;
+          AppLogger.warning(
+            'Journey refresh after milestone failed',
+            error: error,
+            stackTrace: stackTrace,
+          );
+        }
       }
+    } catch (error, stackTrace) {
+      failed = true;
+      updated = null;
+      AppLogger.warning(
+        'Milestone update failed',
+        error: error,
+        stackTrace: stackTrace,
+      );
     } finally {
       saving.remove();
     }
@@ -154,6 +183,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     if (failed) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text("Couldn't update. Try again.")),
+      );
+      return;
+    }
+
+    if (refreshFailed) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text("Milestone updated, but the journey couldn't refresh."),
+        ),
       );
       return;
     }
@@ -168,6 +206,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         soundEnabled: ref.read(celebrationSoundEnabledProvider).value ?? true,
       );
     }
+  }
+
+  JourneyNode? _findNode(Journey journey, String id) {
+    for (final chapter in journey.chapters) {
+      for (final candidate in chapter.nodes) {
+        if (candidate.id == id) return candidate;
+      }
+    }
+    return null;
   }
 }
 

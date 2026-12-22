@@ -1,3 +1,13 @@
+/// Lowercase file extension for the basename of [filePath], or `bin`.
+///
+/// Parent directory names may contain dots, so only the basename is inspected.
+String documentFileExtension(String filePath) {
+  final fileName = filePath.split(RegExp(r'[/\\]')).last;
+  final dot = fileName.lastIndexOf('.');
+  final hasExtension = dot > 0 && dot < fileName.length - 1;
+  return hasExtension ? fileName.substring(dot + 1).toLowerCase() : 'bin';
+}
+
 /// Storage object key for a student document.
 ///
 /// The bucket name is **not** part of the key: `StorageFileApi` already builds
@@ -9,12 +19,7 @@ String documentStoragePath({
   required String filePath,
   required int timestamp,
 }) {
-  final fileName = filePath.split(RegExp(r'[/\\]')).last;
-  final dot = fileName.lastIndexOf('.');
-  final hasExtension = dot > 0 && dot < fileName.length - 1;
-  final extension = hasExtension
-      ? fileName.substring(dot + 1).toLowerCase()
-      : 'bin';
+  final extension = documentFileExtension(filePath);
 
   return '$userId/$timestamp.$extension';
 }

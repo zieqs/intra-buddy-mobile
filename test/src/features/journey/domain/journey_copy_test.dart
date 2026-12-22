@@ -19,10 +19,7 @@ void main() {
     test('keeps the relative wording for open milestones', () {
       expect(dueDateLabel(DateTime(2026, 11, 10), now), 'Due today');
       expect(dueDateLabel(DateTime(2026, 11, 11), now), 'Due tomorrow');
-      expect(
-        dueDateLabel(DateTime(2026, 11, 20), now),
-        'Due Fri 20 Nov',
-      );
+      expect(dueDateLabel(DateTime(2026, 11, 20), now), 'Due Fri 20 Nov');
     });
   });
 }

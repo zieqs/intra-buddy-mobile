@@ -6,37 +6,13 @@ import '../providers/notification_controller.dart';
 /// Bell icon with an unread badge.
 ///
 /// Watches the notifications inbox, so the badge stays in sync with any
-/// read/delete action taken elsewhere in the app. Refreshes on app resume.
-class NotificationBell extends ConsumerStatefulWidget {
+/// read/delete action taken elsewhere in the app. App-resume refresh is owned
+/// once by [StudentShell] rather than by each mounted bell.
+class NotificationBell extends ConsumerWidget {
   const NotificationBell({super.key});
 
   @override
-  ConsumerState<NotificationBell> createState() => _NotificationBellState();
-}
-
-class _NotificationBellState extends ConsumerState<NotificationBell>
-    with WidgetsBindingObserver {
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addObserver(this);
-  }
-
-  @override
-  void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
-    super.dispose();
-  }
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) {
-      ref.invalidate(notificationControllerProvider);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final unread = ref.watch(unreadNotificationCountProvider);
 
     return IconButton(

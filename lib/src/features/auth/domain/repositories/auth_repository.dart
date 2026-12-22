@@ -17,6 +17,15 @@ abstract class AuthRepository {
 
   Future<Result<void>> signOut();
 
+  Future<Result<void>> requestPasswordReset({required String email});
+
+  Future<Result<void>> verifyRecoveryCode({
+    required String email,
+    required String code,
+  });
+
+  Future<Result<void>> updatePassword({required String newPassword});
+
   Result<User> getCurrentUser();
 
   Stream<User?> authStateChanges();

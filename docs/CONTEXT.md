@@ -283,7 +283,7 @@ Loaded via `flutter_dotenv` at app startup in `main.dart`. Both values are valid
 | Email | Must end with `@s.unikl.edu.my` (case-insensitive) |
 | Student ID | Exactly 11 numeric digits |
 | Phone | 9–12 numeric digits |
-| Password | Minimum 6 characters |
+| Password | Minimum 8 characters |
 | Confirm Password | Must match password |
 
 ### Role Model
@@ -297,10 +297,21 @@ User role is stored in `public.users.role` with check constraint: `student`, `co
 | Sign in | `AuthService.signInWithEmail()` → `supabase.auth.signInWithPassword()` |
 | Sign up | `AuthService.signUpStudent()` → `supabase.auth.signUp()` with `user_metadata` containing role + student_id + phone |
 | Sign out | `AuthService.signOut()` |
+| Request password reset | `AuthService.requestPasswordReset()` → `resetPasswordForEmail()` sends a 6-digit code to the student's email |
+| Verify recovery code | `AuthService.verifyRecoveryCode()` → `verifyOTP(type: recovery)` creates a recovery session |
+| Set new password | `AuthService.updatePassword()` → `updateUser(UserAttributes(password: ...))`, then signs out and returns to `/login?reset=1` |
 | Session check | `authService.currentUser` for routing; datasources call `requireUserId()`, which clears a stale session and throws `SessionExpiredException` |
 | Auth stream | `authService.authStateChanges` → Riverpod `authStateProvider` (StreamProvider) |
 
 > **Project setting (UAT):** email confirmation is **disabled** (`Confirm email` off), so `signUp` returns an already-confirmed session and no mail is sent. The app still navigates to `/email-confirmation`, but the router redirect moves a signed-in user to `/dashboard`, so testers never see that screen. Enable confirmation (and require real inboxes) before any real student rollout; with it off, any `@s.unikl.edu.my` string can register.
+
+### Password recovery
+
+- **Screens:** `LoginScreen` has a "Forgot password?" link → `ForgotPasswordScreen` (`/forgot-password`) → `ResetPasswordScreen` (`/reset-password?email=...`).
+- **Flow:** the student enters their `@s.unikl.edu.my` email. The app calls `resetPasswordForEmail()` and shows the generic "If an account exists…" response so the flow cannot enumerate accounts, then pushes the reset screen. The student enters the 6-digit code, a new password (min 8 characters, with strength bar) and confirmation. `verifyOTP(type: recovery)` creates a recovery session, `updateUser(password:)` changes the password, the session is signed out, and Login shows "Password updated. Sign in with your new password." from `/login?reset=1`.
+- **Retry / cancel:** `PasswordResetController` tracks the verified recovery session (`codeVerified`) and whether the password has already been updated (`passwordUpdated`). If the password update is rejected (weak/leaked/same-as-old) after the code was consumed, the student can retry without requesting another code; once verified, the code field and Resend are locked. If the final sign-out fails after the password was updated, the recovery session stays active (`recoveryActive`) and the screen reports a retryable error; retrying signs out again without re-updating the password. "Back to Sign In", system back, or cancel signs out the recovery session (and stays on the screen with an error if that sign-out fails). System back is blocked while a reset request is in flight, and controller generations stop a cancelled in-flight verification from updating the password or leaving a session untracked.
+- **Router:** `/forgot-password` and `/reset-password` are public auth pages; `/reset-password` without an `email` query param redirects to `/forgot-password`. While `passwordResetControllerProvider.recoveryActive` is true (a recovery session exists), the auth redirect keeps the student on auth pages instead of sending them to `/dashboard`.
+- **Supabase setting:** the **Reset Password** email template is code-only and shows `{{ .Token }}` (the 6-digit code) — no link; see `supabase/templates/recovery.html` and `supabase/README.md`. OTP length must be **6** (live project corrected from 8 to 6 on 2026-12-21). The web dashboard's "Forgot password?" button is a placeholder with no handler, so the code-only template is safe; if web adds link-based recovery later, re-add `{{ .ConfirmationURL }}` and configure a real Site URL (currently `http://localhost:3000`). Mail delivery uses the project mailer; production deliverability still depends on the production SMTP work in `todolist.md` #1.
 
 ### Onboarding & semester assignment
 
@@ -323,6 +334,8 @@ Not logged in → /login (or /signup)
 Logged in → /dashboard
 Trying to access /login while logged in → redirected to /dashboard
 Trying to access /dashboard while logged out → redirected to /login
+Public recovery pages: /forgot-password, /reset-password (requires email query param)
+While recovery is active (recoveryActive), auth pages are not redirected to /dashboard
 ```
 
 ---
@@ -334,6 +347,8 @@ Trying to access /dashboard while logged out → redirected to /login
 | `/login` | `LoginScreen` | Public | GoRouter redirect target if not logged in |
 | `/signup` | `SignupScreen` | Public | Registration (blocked when no semester is open) |
 | `/email-confirmation` | `EmailConfirmationScreen` | Public | After a successful signup |
+| `/forgot-password` | `ForgotPasswordScreen` | Public | Request a 6-digit password reset code by email |
+| `/reset-password` | `ResetPasswordScreen` | Public | Requires `email` query param; otherwise redirects to `/forgot-password` |
 | `/dashboard` | `HomeScreen` | Auth | Tab 0 — the journey trail |
 | `/logbook` | `LogbookScreen` | Auth | Tab 1 — weekly logbook |
 | `/jobs` | `JobsScreen` | Auth | Tab 2 — job applications |
@@ -349,6 +364,13 @@ The bottom bar is the custom `BuddyDock`: four tabs (Journey, Logbook, Jobs, Bud
 
 ## 10. Feature Deep Dives
 
+### 10.0 Auth & password recovery
+
+- **Login** (`LoginScreen`) adds a "Forgot password?" link that clears any stale reset state and pushes `/forgot-password`. Arriving at `/login?reset=1` shows a one-time SnackBar: "Password updated. Sign in with your new password."
+- **Forgot password** (`ForgotPasswordScreen`) validates the `@s.unikl.edu.my` email, calls `passwordResetControllerProvider.sendCode`, shows mapped errors via SnackBar, and pushes `/reset-password?email=<encoded>` on success. Copy stays enumeration-neutral.
+- **Reset password** (`ResetPasswordScreen`) validates a 6-digit code (`AppConstants.passwordResetCodeLength`), a new password (min 8 characters, `PasswordStrengthBar`) and confirmation. Actions: "Reset Password" calls `resetPassword()` and on success goes to `/login?reset=1`; "Resend Code" is locked once the code is verified and otherwise calls `sendCode()` again; system back is blocked while a reset is in flight; "Back to Sign In" / system back cancel and sign out any recovery session.
+- **Controller:** `passwordResetControllerProvider` (`NotifierProvider<PasswordResetController, PasswordResetState>`) owns `sendingCode`, `resetting`, `codeVerified`, `passwordUpdated`, `recoveryActive`. Verify and password update are separate repository calls so a rejected password can be retried over the verified recovery session; sign-out failure keeps `recoveryActive` and retrying skips verify/update; in-flight verification sets `recoveryActive` before awaiting `verifyOTP` so the router never redirects mid-flow. A generation counter invalidates cancelled operations, and `cancel()` returns an error message when sign-out fails.
+
 ### 10.1 Journey (Home)
 
 - **Screen:** `HomeScreen` (ConsumerStatefulWidget) rendering `HomeView`, with `BuddyTopBar` (brand, streak pill, notification bell, profile avatar)
@@ -361,7 +383,7 @@ The bottom bar is the custom `BuddyDock`: four tabs (Journey, Logbook, Jobs, Bud
   - Chaptered trail of `TrailChapter` / `TrailNode` cards; tapping a milestone opens the sheet, tapping a week opens Logbook
   - `CelebrationOverlay` with an optional chime and haptic when a node is completed (sound preference lives in Settings)
 - **Side effects:** each journey load re-syncs the local logbook reminders
-- **Auto-refresh:** watches `dashboardRefreshProvider`, which feature controllers bump after mutations
+- **Auto-refresh:** watches `dashboardRefreshProvider`, which feature controllers bump after mutations. On account changes, loading/error states never reuse Riverpod's retained previous value (the previous account's journey); reminder sync is skipped if its load finishes after an account change/sign-out. Milestone writes whose journey reload then fails report "Milestone updated, but the journey couldn't refresh." instead of a false failure.
 - **States:** loading, error with retry, empty ("Your journey starts here"), data with pull-to-refresh
 
 ### 10.2 Checklist
@@ -372,8 +394,8 @@ The bottom bar is the custom `BuddyDock`: four tabs (Journey, Logbook, Jobs, Bud
 - **Logic:**
   1. Find the student's current enrolled semester (never the active semester as a stand-in)
   2. Load `checklist_templates` for that semester, ordered by `display_order`
-  3. Fetch the student's existing `student_checklists` rows in **one** query, then batch-create any missing ones (lazy creation)
-  4. Display with toggle completion
+  3. Fetch the student's existing `student_checklists` rows in **one** query, then batch-upsert any missing ones with `ignoreDuplicates` on `(student_id, checklist_item_id)` so concurrent loads are idempotent
+  4. Display with toggle completion; per-item operation tokens prevent an older failed toggle from rolling back a newer toggle
 - **Optimistic update:** Toggle flips immediately in local state, then persists to Supabase
 - **States:** loading, error with retry, empty, data with progress bar + card tiles
 
@@ -395,7 +417,8 @@ The bottom bar is the custom `BuddyDock`: four tabs (Journey, Logbook, Jobs, Bud
   - `messagesProvider(sessionId)` — `FutureProvider.family<List<ChatMessage>, String>`
   - `chatControllerProvider` — `NotifierProvider<ChatController, ChatProcessingState>` with `idle → thinking → streaming` phases
 - **Tables:** `chat_sessions`, `chat_messages`, `faqs`
-- **Sending:** the user message is written first, the FAQ lookup runs, then the answer streams in after a short "thinking" pause and is persisted when streaming completes. `stopStreaming()` finishes an in-flight answer; a second send is ignored while one is processing.
+- **Sending:** the controller enters `thinking` before the user write so overlapping sends are ignored; failed user/assistant writes surface a SnackBar instead of silently losing messages; the FAQ lookup runs, the answer streams in after a short "thinking" pause, and is persisted with `matched_faq_id` when streaming completes. `stopStreaming()` finishes an in-flight answer; completion is non-reentrant so double-taps cannot save duplicates. The session list refreshes after creating a session or sending a message so new sessions and titles appear in the history drawer.
+- **Streaming UI:** the message list owns one streaming timer, cancels it on idle/session changes, and resumes streaming if mounted while the controller is already `streaming`.
 - **FAQ matching:** `matchFaq` in `domain/match_faq.dart` (pure, typed with `FaqEntry`):
   - +10 if the message contains the FAQ question
   - +5 per keyword found as a whole word (common suffixes allowed, so "reminders" hits "reminder")
@@ -405,6 +428,11 @@ The bottom bar is the custom `BuddyDock`: four tabs (Journey, Logbook, Jobs, Bud
 - **UI:** Message bubbles with role-based styling, a chat-history drawer, thinking-trace panel, stop button, an empty state with the brand mark and example prompts
 - **Coverage:** 22 tests across the matcher, repository and controller
 - **Auto-initialization:** Loads the latest session on app start, or creates a new one
+
+### 10.4.1 Shared networking / platform notes
+
+- `TimeoutClient` applies a 10s deadline to both response headers and response body streams.
+- The iOS `Info.plist` declares `mailto` under `LSApplicationQueriesSchemes` so the confirmation screen's mail-app button works.
 
 ### 10.5 My Documents
 
@@ -434,6 +462,8 @@ The bottom bar is the custom `BuddyDock`: four tabs (Journey, Logbook, Jobs, Bud
 - **Archive read:** app-bar overflow action archives every read notification in one call (unread items are kept), with a confirmation dialog and a count in the SnackBar. Rows are retained with `archived_at` for the INTRA office; nothing is hard-deleted by students.
 - **Archived list:** the app-bar archive action opens `ArchivedNotificationsScreen`, which reloads every time it opens so results of "Archive read" or a swipe show immediately. Each row has a **Restore** action that clears `archived_at` and refreshes the inbox and badge; a failed restore keeps the row and reports it. The empty state explains that archived notifications are kept for reference.
 - **Coordinator access:** coordinators can select broadcast copies (including read/archived state) for delivery records; personal notifications remain private to their recipient.
+- **Account isolation / timezone:** unread badge reports 0 while the inbox is loading/error (never the previous account's retained list); grouping and date labels use local time; archived/read timestamps are written in UTC.
+- **Write/refresh safety:** optimistic read rollbacks are item-scoped and preserve realtime arrivals; refreshes ignore out-of-order responses; `archiveReadNotifications` removes only ids the server reports archived; mark-as-read mutations verify a row matched. Realtime setup failures don't block loading the inbox, and a source disposed during a re-watch doesn't create a leaked channel.
 - **States:** loading, error, empty ("You're all caught up!"), grouped list
 
 ### 10.7 Logbook
@@ -441,6 +471,7 @@ The bottom bar is the custom `BuddyDock`: four tabs (Journey, Logbook, Jobs, Bud
 - **Screen:** `LogbookScreen` (ConsumerStatefulWidget, refreshes on resume)
 - **Provider:** `logbookControllerProvider` — `AsyncNotifier<List<LogbookWeek>>`
 - **Table:** `weekly_logbook_tracking`
+- **Timestamps:** `submitted_at`, `completed_at`, `archived_at`, and chat `updated_at` are written as UTC ISO strings; late checks and displayed dates convert parsed timestamps with `toLocal()`.
 - **UI:** Header card with `Week N of 14`, submitted count and progress, and an **OTHER WEEKS** list for everything outside the pinned current week. Week cards are date-aware via `buildLogbookSummary`:
   - **submitted** (blue, undo action); a week submitted after its due date reads **Submitted late**
   - **current** (blue, "This week")
@@ -448,23 +479,24 @@ The bottom bar is the custom `BuddyDock`: four tabs (Journey, Logbook, Jobs, Bud
   - **overdue** (red; late weeks stay submittable)
   - **upcoming** (grey, locked — future weeks cannot be marked)
 - **Submission:** explicit `Mark` with a confirmation explaining the app does not upload the logbook; optimistic update with rollback on failure
-- **Reminders:** local notifications scheduled for 09:00 the day before each unsubmitted `week_end_date` (`flutter_local_notifications` + `timezone`). Rescheduled whenever the journey or logbook loads (app open, tab switch, mutations) and cancelled when a week is submitted. Tapping opens Logbook. Android uses `POST_NOTIFICATIONS` plus the boot receiver; core library desugaring is enabled for the plugin.
+- **Reminders:** local notifications scheduled for 09:00 the day before each unsubmitted `week_end_date` (`flutter_local_notifications` + `timezone`). Rescheduled whenever the journey or logbook loads (app open, tab switch, mutations) and cancelled when a week is submitted; reschedules are serialized, permission is requested once per app run only when reminders exist, and clearing the schedule does not prompt. Weeks outside 1–30 are not scheduled. Tapping opens Logbook. Android uses `POST_NOTIFICATIONS` plus the boot receiver; core library desugaring is enabled for the plugin.
+- **Logbook independence:** a failed journey load does not disable logbook submission; week states from `buildLogbookSummary` still gate future/past weeks.
 - **States:** loading, error, empty, data
 
 ### 10.8 Profile
 
 - **Screen:** `ProfileScreen` (ConsumerStatefulWidget)
-- **Provider:** `profileControllerProvider` — `AsyncNotifier<StudentProfile>`
-- **Table:** `users`
-- **UI:** Initials avatar, view/edit toggle with form fields (full name, phone number)
-- **Actions:** Edit, Save, Cancel — all inline with no separate navigation
-- **States:** loading, error, data with read-only fields or edit form
+- **Providers:** `profileControllerProvider` — `AsyncNotifier<StudentProfile>`; `currentEnrollmentProvider` — `FutureProvider<Enrollment?>`
+- **Table:** `users` (plus `semesters` / `student_semesters` via enrollment)
+- **UI:** Initials avatar, grouped personal details (or the inline edit form), read-only **INTRA Session** card (name, date range, coordinator contact/retry actions), then the **My documents** and **Settings** links
+- **Actions:** Edit, Save, Cancel — all inline with no separate navigation; editing is disabled until the profile has loaded, and a blank full name renders a `?` avatar instead of crashing
+- **States:** loading, error, data with read-only fields or edit form; session card has its own loading/error/empty/data states
 
 ### 10.9 Settings
 
 - **Screen:** `SettingsScreen` (ConsumerWidget)
 - **Providers:** `authControllerProvider` for sign out, `celebrationSoundEnabledProvider` for the chime preference
-- **UI:** App version (`1.0.0+1`), celebration sound toggle, sign out with confirmation, and a debug-only "send test notification" action (`kDebugMode` only)
+- **UI:** App version read from platform package metadata (`appVersionProvider`, format `version+buildNumber`), celebration sound toggle, sign out with confirmation, and a debug-only "send test notification" action (`kDebugMode` only)
 - **Actions:** Sign out clears the session and the router redirects to `/login`
 
 ---
@@ -497,6 +529,7 @@ The bottom bar is the custom `BuddyDock`: four tabs (Journey, Logbook, Jobs, Bud
 | `chatControllerProvider` | `NotifierProvider` | `ChatProcessingState` | `sendMessage()`, `stopStreaming()`, `completeStreaming()` |
 | `profileControllerProvider` | `AsyncNotifierProvider` | `StudentProfile` | `updateProfile(name, phone)` |
 | `authControllerProvider` | `AsyncNotifierProvider` | `User?` | `signIn/signUp/signOut` |
+| `passwordResetControllerProvider` | `NotifierProvider` | `PasswordResetState` | `sendCode(email)`, `resetPassword(email, code, newPassword)`, `cancel()`, `clear()` |
 | `checklistRepositoryProvider` | `Provider` | `ChecklistRepository` | — |
 | `jobRepositoryProvider` | `Provider` | `JobRepository` | — |
 | `documentRepositoryProvider` | `Provider` | `DocumentRepository` | — |
@@ -505,6 +538,7 @@ The bottom bar is the custom `BuddyDock`: four tabs (Journey, Logbook, Jobs, Bud
 | `chatRepositoryProvider` | `Provider` | `ChatRepository` | — |
 | `profileRepositoryProvider` | `Provider` | `ProfileRepository` | — |
 | `authRepositoryProvider` | `Provider` | `AuthRepository` | — |
+| `appVersionProvider` | `FutureProvider` | `String` | — (platform package metadata) |
 | `celebrationSoundEnabledProvider` | `AsyncNotifierProvider` | `bool` | `setEnabled(bool)` |
 | `celebrationAudioProvider` | `Provider` | `CelebrationAudio` | — |
 | `celebrationFeedbackProvider` | `Provider` | `CelebrationFeedback` | — |
@@ -713,13 +747,20 @@ Standard Supabase Auth schema (`auth.users`, `auth.sessions`, `auth.refresh_toke
 
 ### 12.5 Storage
 
-- **Bucket:** `student-documents`
+- **Bucket:** `student-documents` (private, 5 MB limit, allowed common document/image MIME list)
 - **Path pattern (object key):** `{userId}/{timestamp}.{ext}` — bucket name is not included
-- **Access:** authenticated downloads through the Storage API; no signed URLs
+- **Access:** authenticated downloads through the Storage API; no signed URLs; students can view/upload/delete only under their own `{userId}/` prefix, while coordinators and super coordinators can view all documents
 
-- **Bucket:** `broadcast-media` (public)
+- **Bucket:** `broadcast-media` (public, 5 MB image-only limits)
 - **Path pattern:** `broadcast-images/{coordinatorId}/{uuid}.{ext}`
-- **Access:** public URLs, used for broadcast image thumbnails in the notification inbox
+- **Access:** public URLs, used for broadcast image thumbnails in the notification inbox; uploads and deletes require coordinator/super_coordinator roles (upload under own folder; delete own folder or any broadcast image for super_coordinator)
+
+### 12.6 Security policy notes
+
+- `public.users` client INSERT policies only allow inserting one's own row as a `student`; column-level UPDATE grants restrict writable fields to profile columns.
+- `public.notifications` UPDATE grants for `authenticated` are limited to `is_read` and `archived_at`; `anon` write grants are revoked.
+- `is_coordinator()` covers both coordinator roles and pins `search_path`; `get_open_semester()` applies the same end-date rule as the signup trigger; students/anon only read published FAQs.
+- Unused legacy `public.handle_new_user` / `public.handle_new_auth_user` trigger duplicates were removed.
 
 ---
 
@@ -779,7 +820,7 @@ The app uses **Material 3** with a custom light theme.
 
 | Feature | Status | Notes |
 |---------|--------|-------|
-| Auth (login/signup) | Complete | 3-step signup, student validation, confirmation screen, mapped errors |
+| Auth (login/signup) | Complete | 2-step signup, student validation, confirmation screen, 6-digit email code password recovery (forgot/reset screens + controller), mapped errors (incl. weak/leaked password, expired code, captcha, disabled signup, generic duplicate-account response) |
 | Journey (home) | Complete | Chaptered trail (milestones + 14 weeks), next-task card, streak copy, celebration overlay |
 | Enrollment gate | Complete | Resolves the student's current semester; blocks the app with a pending state when none exists |
 | Checklist | Complete | Batched load/insert, optimistic toggle |
@@ -818,12 +859,13 @@ The app uses **Material 3** with a custom light theme.
 3. **No autoDispose on providers:** providers live for the app session. Acceptable at this size; user-scoped providers invalidate on auth changes.
 4. **Inconsistent controller patterns:** jobs/documents use `fold()` + `invalidateSelf()`, checklist/logbook use optimistic state. Both work but aren't uniform.
 5. **Release APK is debug-signed:** fine for sideloading, rejected by Google Play; needs an upload keystore before publishing.
-6. **No integration/E2E tests:** 313 unit and widget tests cover the features, but router + Supabase + storage are never exercised together.
+6. **No integration/E2E tests:** 423 unit and widget tests cover the features, but router + Supabase + storage are never exercised together.
 7. **Document size is not shown:** `digital_wallet_items` has no `file_size` column, so the list shows type and date only. Deferred; would need a schema change plus a backfill.
-8. **Migration history drift:** seven applied migrations have no file in the repo and seven filenames use different timestamps, so `supabase db push` is unsafe until a baseline is adopted. See `supabase/README.md`.
+8. **Migration history drift:** the live project has 29 applied migrations while the repo has 15 files (14 web-owned versions absent, 7 older filenames differ); the manual FAQ/role-hardening versions are now recorded, and three 20261217 hardening migrations are tracked, but `supabase db push` is still unsafe and a baseline dump remains pending. See `supabase/README.md`.
 9. **Two deny-all tables:** `coordinator_student_assignments` and `student_management_audit` have RLS enabled with no policies, so only the service role can read them. Decide with the web dashboard whether that is intended.
 10. **`.env` is bundled as a Flutter asset:** only the publishable key lives there, but never add a server secret; it would ship inside the APK.
 11. **AuthService injection is partial:** the class accepts an injected client for tests, but providers still construct it from the Supabase singleton.
+12. **Password recovery needs the shared email template and mailer:** the project's Reset Password template must show `{{ .Token }}` only (see `supabase/templates/recovery.html` and `supabase/README.md`) with OTP length 6; both were applied live on 2026-12-21 (a fresh environment must apply them too). Production email delivery still depends on the SMTP setup tracked in `todolist.md` #1, and the web dashboard's placeholder "Forgot password?" button has no link flow yet.
 
 ### Next steps
 

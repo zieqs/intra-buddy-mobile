@@ -18,12 +18,12 @@ void main() {
     expect(AppColors.ice.toARGB32(), 0xFFE7F0FF);
     expect(AppColors.blue.toARGB32(), 0xFF2563EB);
     expect(AppColors.blueDeep.toARGB32(), 0xFF1D4ED8);
-    expect(AppColors.sky.toARGB32(), 0xFF60A5FA);
+    expect(AppColors.sky.toARGB32(), 0xFF2B6FD6);
     expect(AppColors.ink.toARGB32(), 0xFF0F2A4A);
     expect(AppColors.muted.toARGB32(), 0xFF5C6F86);
     expect(AppColors.sun.toARGB32(), 0xFFFFC53D);
     expect(AppColors.sunText.toARGB32(), 0xFF5C4300);
-    expect(AppColors.alert.toARGB32(), 0xFFE5484D);
+    expect(AppColors.alert.toARGB32(), 0xFFC62828);
   });
 
   test('key pairs meet 4.5:1', () {
@@ -31,16 +31,25 @@ void main() {
       _contrast(AppColors.white, AppColors.blue),
       greaterThanOrEqualTo(4.5),
     );
-    expect(
-      _contrast(AppColors.ink, AppColors.page),
-      greaterThanOrEqualTo(4.5),
-    );
+    expect(_contrast(AppColors.ink, AppColors.page), greaterThanOrEqualTo(4.5));
     expect(
       _contrast(AppColors.muted, AppColors.page),
       greaterThanOrEqualTo(4.5),
     );
     expect(
       _contrast(AppColors.sunText, AppColors.sun),
+      greaterThanOrEqualTo(4.5),
+    );
+    expect(
+      _contrast(AppColors.white, AppColors.alert),
+      greaterThanOrEqualTo(4.5),
+    );
+    expect(
+      _contrast(AppColors.alert, AppColors.white),
+      greaterThanOrEqualTo(4.5),
+    );
+    expect(
+      _contrast(AppColors.white, AppColors.sky),
       greaterThanOrEqualTo(4.5),
     );
   });

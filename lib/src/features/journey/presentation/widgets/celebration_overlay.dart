@@ -36,9 +36,7 @@ class CelebrationOverlay extends StatelessWidget {
           if (!reduced)
             const Positioned.fill(
               key: ValueKey('celebration-confetti'),
-              child: IgnorePointer(
-                child: _Confetti(animate: true),
-              ),
+              child: IgnorePointer(child: _Confetti(animate: true)),
             ),
           SafeArea(
             child: SingleChildScrollView(
@@ -92,9 +90,9 @@ class CelebrationOverlay extends StatelessWidget {
                   Text(
                     subline,
                     textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: AppColors.white.withValues(alpha: 0.85),
-                    ),
+                    style: Theme.of(
+                      context,
+                    ).textTheme.bodyMedium?.copyWith(color: AppColors.white),
                   ),
                   const SizedBox(height: AppSpacing.xl),
                   Container(
@@ -111,9 +109,7 @@ class CelebrationOverlay extends StatelessWidget {
                             Expanded(
                               child: Text(
                                 'Your progress',
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .titleSmall
+                                style: Theme.of(context).textTheme.titleSmall
                                     ?.copyWith(color: context.ink),
                               ),
                             ),
@@ -153,9 +149,9 @@ class CelebrationOverlay extends StatelessWidget {
                     onPressed: onContinue,
                     child: Text(
                       'BACK TO JOURNEY',
-                      style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                        color: AppColors.white.withValues(alpha: 0.8),
-                      ),
+                      style: Theme.of(
+                        context,
+                      ).textTheme.labelLarge?.copyWith(color: AppColors.white),
                     ),
                   ),
                 ],
@@ -195,14 +191,18 @@ class _ConfettiPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final random = math.Random(7);
-    const colors = [AppColors.blue, AppColors.sky, AppColors.sun, AppColors.white];
+    const colors = [
+      AppColors.blue,
+      AppColors.sky,
+      AppColors.sun,
+      AppColors.white,
+    ];
 
     for (var index = 0; index < 30; index++) {
       final x = random.nextDouble() * size.width;
       final y = random.nextDouble() * size.height * 0.72;
       final color = colors[random.nextInt(colors.length)];
-      final paint = Paint()
-        ..color = color.withValues(alpha: 0.85 * progress);
+      final paint = Paint()..color = color.withValues(alpha: 0.85 * progress);
       final width = 4 + random.nextDouble() * 4;
       final height = 8 + random.nextDouble() * 8;
 
@@ -212,11 +212,7 @@ class _ConfettiPainter extends CustomPainter {
       if (index.isEven) {
         canvas.drawRRect(
           RRect.fromRectAndRadius(
-            Rect.fromCenter(
-              center: Offset.zero,
-              width: width,
-              height: height,
-            ),
+            Rect.fromCenter(center: Offset.zero, width: width, height: height),
             const Radius.circular(2),
           ),
           paint,

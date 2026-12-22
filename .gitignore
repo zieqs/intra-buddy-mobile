@@ -14,8 +14,19 @@ migrate_working_dir/
 
 # Opencode
 opencode.jsonc
+opencode.json
 docs/superpowers
 .superpowers/
+
+# AI agent tooling
+.agents/
+.opencode/
+.claude/
+.cursor/
+.codex/
+.windsurf/
+.gemini/
+skills-lock.json
 
 # IntelliJ related
 *.iml
@@ -43,6 +54,9 @@ ios/Pods/
 
 # Environment
 .env
+
+# Supabase CLI local link state
+supabase/.temp/
 
 # Symbolication related
 app.*.symbols

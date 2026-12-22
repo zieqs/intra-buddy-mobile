@@ -1,3 +1,6 @@
+const int logbookReminderBaseId = 5000;
+const int logbookReminderMaxWeek = 30;
+
 /// Minimal week data needed to plan a logbook reminder.
 class ReminderWeek {
   final int weekNumber;
@@ -38,6 +41,9 @@ List<LogbookReminder> planLogbookReminders({
 
   for (final week in weeks) {
     if (week.isSubmitted) continue;
+    if (week.weekNumber < 1 || week.weekNumber > logbookReminderMaxWeek) {
+      continue;
+    }
 
     final due = DateTime(
       week.endDate.year,
@@ -55,7 +61,7 @@ List<LogbookReminder> planLogbookReminders({
 
     reminders.add(
       LogbookReminder(
-        id: 5000 + week.weekNumber,
+        id: logbookReminderBaseId + week.weekNumber,
         weekNumber: week.weekNumber,
         scheduledAt: scheduledAt,
         title: 'Week ${week.weekNumber} logbook due tomorrow',

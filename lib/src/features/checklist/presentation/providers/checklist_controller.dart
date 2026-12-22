@@ -24,37 +24,60 @@ final checklistControllerProvider =
     );
 
 class ChecklistController extends AsyncNotifier<List<ChecklistItem>> {
+  final Map<int, int> _itemOps = {};
+
   @override
   Future<List<ChecklistItem>> build() async {
     ref.watch(currentTabIndexProvider);
-    ref.watch(authUserIdProvider);
+    if (ref.watch(authUserIdProvider) == null) return const [];
     final repo = ref.watch(checklistRepositoryProvider);
     final result = await repo.loadChecklist();
     return result.fold((failure) => throw failure, (items) => items);
   }
 
-  Future<void> toggleItem(int checklistId, bool completed) async {
+  Future<bool> toggleItem(int checklistId, bool completed) async {
+    final userId = ref.read(authUserIdProvider);
     final repo = ref.read(checklistRepositoryProvider);
-    state = await AsyncValue.guard(() async {
-      final current = [...state.value ?? <ChecklistItem>[]];
-      final index = current.indexWhere((i) => i.id == checklistId);
-      if (index != -1) {
-        current[index] = ChecklistItem(
-          id: current[index].id,
-          checklistItemId: current[index].checklistItemId,
-          title: current[index].title,
-          description: current[index].description,
-          isCompleted: completed,
-          isRequired: current[index].isRequired,
-          completedAt: completed ? DateTime.now() : null,
-          phase: current[index].phase,
-          dueDate: current[index].dueDate,
-          displayOrder: current[index].displayOrder,
-        );
-      }
-      await repo.toggleItem(checklistId, completed);
-      ref.read(dashboardRefreshProvider.notifier).trigger();
-      return current;
-    });
+    final current = [...state.value ?? <ChecklistItem>[]];
+    final index = current.indexWhere((i) => i.id == checklistId);
+    if (index == -1) return false;
+
+    final opToken = (_itemOps[checklistId] ?? 0) + 1;
+    _itemOps[checklistId] = opToken;
+    final original = current[index];
+    current[index] = ChecklistItem(
+      id: original.id,
+      checklistItemId: original.checklistItemId,
+      title: original.title,
+      description: original.description,
+      isCompleted: completed,
+      isRequired: original.isRequired,
+      completedAt: completed ? DateTime.now() : null,
+      phase: original.phase,
+      dueDate: original.dueDate,
+      displayOrder: original.displayOrder,
+    );
+    state = AsyncData(current);
+
+    final result = await repo.toggleItem(checklistId, completed);
+    final sameAccount = ref.mounted && ref.read(authUserIdProvider) == userId;
+    return result.fold(
+      (_) {
+        if (!sameAccount || _itemOps[checklistId] != opToken) return false;
+        final latest = [...state.value ?? const <ChecklistItem>[]];
+        final rollbackIndex = latest.indexWhere((i) => i.id == checklistId);
+        if (rollbackIndex != -1) {
+          latest[rollbackIndex] = original;
+          state = AsyncData(latest);
+        }
+        return false;
+      },
+      (_) {
+        if (sameAccount) {
+          ref.read(dashboardRefreshProvider.notifier).trigger();
+        }
+        return true;
+      },
+    );
   }
 }

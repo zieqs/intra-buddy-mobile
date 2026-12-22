@@ -12,8 +12,8 @@ NotificationModel _$NotificationModelFromJson(Map<String, dynamic> json) =>
       title: json['title'] as String?,
       body: json['body'] as String?,
       type: json['type'] as String?,
-      isRead: json['is_read'] as bool,
-      createdAt: DateTime.parse(json['created_at'] as String),
+      isRead: json['is_read'] as bool? ?? false,
+      createdAt: parseJsonDateTime(json['created_at']),
       imagePaths:
           (json['image_paths'] as List<dynamic>?)
               ?.map((e) => e as String)

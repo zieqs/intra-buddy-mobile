@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../domain/repositories/auth_repository.dart';
 import '../../data/datasources/auth_remote_datasource.dart';
@@ -5,6 +7,7 @@ import '../../data/repositories/auth_repository_impl.dart';
 import '../../../../core/providers/auth_state_provider.dart';
 import '../../domain/entities/user.dart';
 import '../../../../core/errors/failures.dart';
+import '../../../logbook/presentation/logbook_reminder_sync.dart';
 
 final authRepositoryProvider = Provider<AuthRepository>((ref) {
   final authService = ref.watch(authServiceProvider);
@@ -29,8 +32,25 @@ class AuthController extends AsyncNotifier<User?> {
   static String mapAuthError(String raw) {
     final message = raw.toLowerCase();
 
-    if (message.contains('already registered')) {
-      return 'An account with this email already exists. Try signing in.';
+    if (message.contains('already registered') ||
+        message.contains('already been registered')) {
+      // Keep the response generic so signup cannot be used to enumerate accounts.
+      return "We couldn't complete sign up. Try signing in instead, or contact your coordinator if the problem persists.";
+    }
+    if (message.contains('known to be weak') ||
+        message.contains('weak password') ||
+        message.contains('pwned') ||
+        message.contains('password should be at least') ||
+        message.contains('password should contain')) {
+      return 'This password is too weak or has appeared in a data breach. Choose a stronger password.';
+    }
+    if (message.contains('token has expired') ||
+        message.contains('invalid token') ||
+        message.contains('otp_expired')) {
+      return 'That code is invalid or has expired. Request a new code and try again.';
+    }
+    if (message.contains('different from the old password')) {
+      return "Choose a password that's different from your current one.";
     }
     if (message.contains('invalid login credentials') ||
         message.contains('invalid_grant')) {
@@ -41,6 +61,13 @@ class AuthController extends AsyncNotifier<User?> {
     }
     if (message.contains('validate email')) {
       return 'Please enter a valid @s.unikl.edu.my email';
+    }
+    if (message.contains('signups not allowed') ||
+        message.contains('signup is disabled')) {
+      return 'Registration is currently unavailable. Please contact your coordinator.';
+    }
+    if (message.contains('captcha')) {
+      return "We couldn't verify you're human. Please try again.";
     }
     if (message.contains('only request this after') ||
         message.contains('rate limit') ||
@@ -98,12 +125,40 @@ class AuthController extends AsyncNotifier<User?> {
     }, (user) => state = AsyncData(user));
   }
 
-  Future<void> signOut() async {
+  Future<bool> signOut() async {
     final repo = ref.read(authRepositoryProvider);
     final result = await repo.signOut();
-    result.fold(
-      (failure) => state = AsyncError(failure, StackTrace.current),
-      (_) => state = const AsyncData(null),
+    final failure = result.fold((failure) => failure, (_) => null);
+    final locallySignedOut = ref.read(authServiceProvider).currentUser == null;
+    if (failure != null && !locallySignedOut) {
+      state = AsyncError(failure, StackTrace.current);
+      return false;
+    }
+
+    state = const AsyncData(null);
+    unawaited(
+      clearLogbookReminders(
+        ref.read(logbookReminderSchedulerProvider),
+      ).catchError((Object _) {
+        // Reminders are best-effort; sign-out still succeeds.
+      }),
+    );
+    return true;
+  }
+
+  /// Keeps the cached header user in sync after a profile edit.
+  void setDisplayName(String fullName) {
+    final current = state.value;
+    if (current == null) return;
+    state = AsyncData(
+      User(
+        id: current.id,
+        email: current.email,
+        fullName: fullName,
+        studentId: current.studentId,
+        phoneNumber: current.phoneNumber,
+        role: current.role,
+      ),
     );
   }
 }

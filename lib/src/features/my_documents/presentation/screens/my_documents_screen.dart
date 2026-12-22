@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:file_picker/file_picker.dart';
 import '../../../../app/theme/app_colors.dart';
+import '../../../../app/ui/saving_overlay.dart';
 import '../../../../core/utils/app_logger.dart';
 import '../../domain/entities/document_item.dart';
 import '../providers/document_controller.dart';
@@ -19,6 +20,7 @@ class MyDocumentsScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('My Documents')),
       floatingActionButton: FloatingActionButton(
+        tooltip: 'Upload document',
         onPressed: () => _showUploadOptions(context, ref),
         backgroundColor: AppColors.secondary,
         child: const Icon(Icons.add, color: Colors.white),
@@ -368,9 +370,23 @@ class _DocumentCard extends ConsumerWidget {
                 ),
               );
               if (confirmed == true) {
-                ref
+                if (!context.mounted) return;
+                final messenger = ScaffoldMessenger.of(context);
+                final saving = showSavingOverlay(context, label: 'Deleting…');
+                final deleted = await ref
                     .read(documentControllerProvider.notifier)
                     .deleteDocument(item.id, item.filePath);
+                saving.remove();
+                if (!context.mounted) return;
+                messenger.showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      deleted
+                          ? 'Document deleted'
+                          : "Couldn't delete the document. Try again.",
+                    ),
+                  ),
+                );
               }
             }
           },
@@ -428,7 +444,8 @@ class _DocumentCard extends ConsumerWidget {
       'Nov',
       'Dec',
     ];
-    return '${date.day} ${months[date.month - 1]} ${date.year}';
+    final local = date.toLocal();
+    return '${local.day} ${months[local.month - 1]} ${local.year}';
   }
 }
 

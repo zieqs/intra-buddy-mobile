@@ -6,6 +6,7 @@ import '../../../../app/theme/app_colors.dart';
 import '../../../../app/theme/tokens.dart';
 import '../../../../app/ui/ui.dart';
 import '../../../../core/providers/auth_state_provider.dart';
+import '../../../../core/utils/app_logger.dart';
 import '../../../auth/presentation/providers/auth_controller.dart';
 import '../../../journey/domain/journey.dart';
 import '../../../journey/presentation/celebration_controller.dart';
@@ -58,7 +59,9 @@ class _LogbookScreenState extends ConsumerState<LogbookScreen>
       _journeyUserId = userId;
       _lastJourney = null;
     }
-    if (!journeyAsync.isLoading) {
+    // Do not adopt Riverpod's retained previous value on loading/error; it may
+    // belong to the previous account after an account switch.
+    if (!journeyAsync.isLoading && !journeyAsync.hasError) {
       _lastJourney = journeyAsync.value ?? _lastJourney;
     }
     final journey = _lastJourney;
@@ -119,18 +122,34 @@ class _LogbookScreenState extends ConsumerState<LogbookScreen>
         final summary = buildLogbookSummary(weeks, DateTime.now());
         final start = journey?.semesterStart;
         final beforeStart = start != null && DateTime.now().isBefore(start);
+        // A failed journey reload must not lock the logbook; the week states
+        // themselves already prevent marking future weeks.
+        final canSubmit =
+            journeyAsync.hasError || (journey != null && !beforeStart);
         return LogbookView(
           summary: summary,
           streak: streak,
-          canSubmit: journey != null && !beforeStart,
+          canSubmit: canSubmit,
           userName: userName,
           bell: const NotificationBell(),
           onProfile: () => context.push('/profile'),
           onWeekTap: _openWeek,
           onRefresh: () async {
-            ref.invalidate(logbookControllerProvider);
+            final messenger = ScaffoldMessenger.of(context);
             ref.invalidate(journeyProvider);
-            await ref.read(logbookControllerProvider.future);
+            final refreshed = await ref
+                .read(logbookControllerProvider.notifier)
+                .refresh();
+            if (!mounted) return;
+            if (!refreshed) {
+              messenger.showSnackBar(
+                const SnackBar(
+                  content: Text(
+                    "Couldn't refresh your logbook. Check your connection.",
+                  ),
+                ),
+              );
+            }
           },
         );
       },
@@ -152,6 +171,7 @@ class _LogbookScreenState extends ConsumerState<LogbookScreen>
     );
 
     var ok = false;
+    var refreshFailed = false;
     Journey? updated;
     try {
       ok = await ref
@@ -159,8 +179,26 @@ class _LogbookScreenState extends ConsumerState<LogbookScreen>
           .toggleSubmitted(info.week.id, submitted);
       if (ok) {
         ref.invalidate(journeyProvider);
-        if (submitted) updated = await ref.read(journeyProvider.future);
+        if (submitted) {
+          try {
+            updated = await ref.read(journeyProvider.future);
+          } catch (error, stackTrace) {
+            refreshFailed = true;
+            AppLogger.warning(
+              'Logbook journey refresh failed',
+              error: error,
+              stackTrace: stackTrace,
+            );
+          }
+        }
       }
+    } catch (error, stackTrace) {
+      ok = false;
+      AppLogger.warning(
+        'Logbook update failed',
+        error: error,
+        stackTrace: stackTrace,
+      );
     } finally {
       saving.remove();
     }
@@ -176,7 +214,15 @@ class _LogbookScreenState extends ConsumerState<LogbookScreen>
       return;
     }
 
-    if (!submitted || updated == null) return;
+    if (!submitted) return;
+    if (refreshFailed || updated == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text("Logbook updated, but the journey couldn't refresh."),
+        ),
+      );
+      return;
+    }
 
     await celebrate(
       context: context,
@@ -216,7 +262,7 @@ class _LogbookScreenState extends ConsumerState<LogbookScreen>
       isScrollControlled: true,
       builder: (sheetContext) {
         return SafeArea(
-          child: Padding(
+          child: SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(
               AppSpacing.xl,
               AppSpacing.xl,

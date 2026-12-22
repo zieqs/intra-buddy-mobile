@@ -19,4 +19,14 @@ void main() {
           'Add android.permission.INTERNET to the main manifest.',
     );
   });
+
+  test('disables Android backup and cleartext traffic', () {
+    final manifest = File(
+      'android/app/src/main/AndroidManifest.xml',
+    ).readAsStringSync();
+
+    expect(manifest, contains('android:allowBackup="false"'));
+    expect(manifest, contains('android:fullBackupContent="false"'));
+    expect(manifest, contains('android:usesCleartextTraffic="false"'));
+  });
 }

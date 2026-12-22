@@ -9,13 +9,16 @@ String homeHeadline(Journey journey) {
     case JourneyChapterKind.after:
       return journey.progress >= 1 ? 'You did it.' : 'The final stretch.';
     case JourneyChapterKind.during:
-      final weeks = journey
-          .chapterFor(JourneyChapterKind.during)
-          ?.nodes
-          .where((node) => node.isWeek)
-          .length ??
+      final weeks =
+          journey
+              .chapterFor(JourneyChapterKind.during)
+              ?.nodes
+              .where((node) => node.isWeek)
+              .length ??
           0;
-      if (weeks == 0 || journey.currentWeek == null) return 'The final stretch.';
+      if (weeks == 0 || journey.currentWeek == null) {
+        return 'The final stretch.';
+      }
       final ratio = journey.currentWeek!.weekNumber! / weeks;
       if (ratio < 0.34) return 'Early days.';
       if (ratio < 0.67) return 'Halfway there!';
@@ -40,11 +43,12 @@ String homeSublineLead(Journey journey) {
     return '$left ${left == 1 ? 'milestone' : 'milestones'} left to wrap up.';
   }
 
-  final weeks = journey
-      .chapterFor(JourneyChapterKind.during)
-      ?.nodes
-      .where((node) => node.isWeek)
-      .length ??
+  final weeks =
+      journey
+          .chapterFor(JourneyChapterKind.during)
+          ?.nodes
+          .where((node) => node.isWeek)
+          .length ??
       0;
   final current = journey.currentWeek;
   if (weeks > 0 && current != null) {
@@ -65,11 +69,12 @@ String? homeStreakText(Journey journey) {
     return null;
   }
 
-  final weeks = journey
-      .chapterFor(JourneyChapterKind.during)
-      ?.nodes
-      .where((node) => node.isWeek)
-      .length ??
+  final weeks =
+      journey
+          .chapterFor(JourneyChapterKind.during)
+          ?.nodes
+          .where((node) => node.isWeek)
+          .length ??
       0;
   if (weeks == 0) return null;
 

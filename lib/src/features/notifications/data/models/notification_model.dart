@@ -1,4 +1,5 @@
 import 'package:json_annotation/json_annotation.dart';
+import '../../../../core/utils/json_parse.dart';
 import '../../domain/entities/app_notification.dart';
 
 part 'notification_model.g.dart';
@@ -10,10 +11,10 @@ class NotificationModel {
   final String? body;
   final String? type;
 
-  @JsonKey(name: 'is_read')
+  @JsonKey(name: 'is_read', defaultValue: false)
   final bool isRead;
 
-  @JsonKey(name: 'created_at')
+  @JsonKey(name: 'created_at', fromJson: parseJsonDateTime)
   final DateTime createdAt;
 
   @JsonKey(name: 'image_paths', defaultValue: <String>[])

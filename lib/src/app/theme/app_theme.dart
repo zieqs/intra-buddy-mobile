@@ -199,9 +199,8 @@ class AppTheme {
               states.contains(WidgetState.selected) ? scheme.primary : muted,
         ),
         trackColor: WidgetStateProperty.resolveWith(
-          (states) => states.contains(WidgetState.selected)
-              ? AppColors.blueWash
-              : ice,
+          (states) =>
+              states.contains(WidgetState.selected) ? AppColors.blueWash : ice,
         ),
       ),
       /* Temporary until BuddyDock lands. */

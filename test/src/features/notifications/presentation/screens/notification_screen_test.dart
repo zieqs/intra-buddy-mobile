@@ -17,7 +17,7 @@ class _MockSupabaseClient extends Mock implements SupabaseClient {}
 
 class _FakeRealtimeSource implements NotificationRealtimeSource {
   @override
-  void watch({required void Function() onChange}) {}
+  Future<void> watch({required void Function() onChange}) async {}
 }
 
 class _FakeNotificationRepository implements NotificationRepository {
@@ -26,7 +26,11 @@ class _FakeNotificationRepository implements NotificationRepository {
   List<AppNotification> items;
   final List<AppNotification> archivedItems = [];
   int restoreCalls = 0;
+  int markReadCalls = 0;
+  int markAllCalls = 0;
   bool failRestore = false;
+  bool failMarkRead = false;
+  bool failMarkAll = false;
 
   @override
   Future<Result<List<AppNotification>>> loadNotifications() async =>
@@ -37,13 +41,22 @@ class _FakeNotificationRepository implements NotificationRepository {
       Right(List.of(archivedItems));
 
   @override
-  Future<Result<void>> markAsRead(int id) async => const Right(null);
+  Future<Result<void>> markAsRead(int id) async {
+    markReadCalls++;
+    if (failMarkRead) return const Left(ServerFailure('offline'));
+    return const Right(null);
+  }
 
   @override
-  Future<Result<void>> markAllAsRead() async => const Right(null);
+  Future<Result<void>> markAllAsRead() async {
+    markAllCalls++;
+    if (failMarkAll) return const Left(ServerFailure('offline'));
+    return const Right(null);
+  }
 
   @override
-  Future<Result<int>> archiveReadNotifications() async => const Right(0);
+  Future<Result<List<int>>> archiveReadNotifications() async =>
+      const Right(<int>[]);
 
   @override
   Future<Result<void>> archiveNotification(int id) async {
@@ -76,10 +89,14 @@ AppNotification _notification(int id, String title, {bool isRead = true}) =>
 void main() {
   late _FakeNotificationRepository repo;
 
-  Future<void> pumpScreen(WidgetTester tester, {bool isRead = true}) async {
-    repo = _FakeNotificationRepository([
-      _notification(1, 'Briefing', isRead: isRead),
-    ]);
+  Future<void> pumpScreen(
+    WidgetTester tester, {
+    bool isRead = true,
+    List<AppNotification>? items,
+  }) async {
+    repo = _FakeNotificationRepository(
+      items ?? [_notification(1, 'Briefing', isRead: isRead)],
+    );
 
     await tester.pumpWidget(
       ProviderScope(
@@ -101,10 +118,76 @@ void main() {
     expect(find.text('New'), findsOneWidget);
   });
 
+  testWidgets('groups by the local calendar day', (tester) async {
+    final now = DateTime.now();
+    final localEarlyToday = DateTime(now.year, now.month, now.day, 0, 30);
+    await pumpScreen(
+      tester,
+      items: [
+        AppNotification(
+          id: 1,
+          title: 'Early morning update',
+          body: 'body',
+          isRead: true,
+          createdAt: localEarlyToday.toUtc(),
+        ),
+      ],
+    );
+
+    expect(find.text('Today'), findsOneWidget);
+  });
+
   testWidgets('does not label a read notification', (tester) async {
     await pumpScreen(tester);
 
     expect(find.text('New'), findsNothing);
+  });
+
+  testWidgets('reports a failed mark-all-read and rolls back the label', (
+    tester,
+  ) async {
+    await pumpScreen(tester, isRead: false);
+    repo.failMarkAll = true;
+
+    await tester.tap(find.text('Mark all read'));
+    await tester.pumpAndSettle();
+
+    expect(repo.markAllCalls, 1);
+    expect(
+      find.text("Couldn't mark notifications as read. Try again."),
+      findsOneWidget,
+    );
+    expect(find.text('New'), findsOneWidget);
+  });
+
+  testWidgets('reports a failed mark-read and keeps the unread label', (
+    tester,
+  ) async {
+    await pumpScreen(tester, isRead: false);
+    repo.failMarkRead = true;
+
+    await tester.tap(find.text('Briefing'));
+    await tester.pumpAndSettle();
+
+    expect(repo.markReadCalls, 1);
+    expect(
+      find.text("Couldn't mark the notification as read. Try again."),
+      findsOneWidget,
+    );
+    expect(find.text('New'), findsOneWidget);
+  });
+
+  testWidgets('archives from the options menu with Undo', (tester) async {
+    await pumpScreen(tester);
+
+    await tester.tap(find.byTooltip('Notification options'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Archive'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Briefing'), findsNothing);
+    expect(find.text('Notification archived'), findsOneWidget);
+    expect(find.text('Undo'), findsOneWidget);
   });
 
   testWidgets('swiping a notification shows an Undo snackbar', (tester) async {

@@ -90,25 +90,28 @@ void main() {
     ]);
   });
 
-  test('before placement anchors to getting ready; after anchors to wrapping up', () {
-    final before = buildJourney(
-      checklist: [journeyItem(phase: 'before')],
-      weeks: const [],
-      semesterStart: DateTime(2026, 9, 27),
-      semesterEnd: DateTime(2027, 1, 31),
-      now: DateTime(2026, 9, 1),
-    );
-    expect(before.anchorKind, JourneyChapterKind.before);
+  test(
+    'before placement anchors to getting ready; after anchors to wrapping up',
+    () {
+      final before = buildJourney(
+        checklist: [journeyItem(phase: 'before')],
+        weeks: const [],
+        semesterStart: DateTime(2026, 9, 27),
+        semesterEnd: DateTime(2027, 1, 31),
+        now: DateTime(2026, 9, 1),
+      );
+      expect(before.anchorKind, JourneyChapterKind.before);
 
-    final after = buildJourney(
-      checklist: [journeyItem(phase: 'after')],
-      weeks: const [],
-      semesterStart: DateTime(2026, 9, 27),
-      semesterEnd: DateTime(2027, 1, 31),
-      now: DateTime(2027, 2, 10),
-    );
-    expect(after.anchorKind, JourneyChapterKind.after);
-  });
+      final after = buildJourney(
+        checklist: [journeyItem(phase: 'after')],
+        weeks: const [],
+        semesterStart: DateTime(2026, 9, 27),
+        semesterEnd: DateTime(2027, 1, 31),
+        now: DateTime(2027, 2, 10),
+      );
+      expect(after.anchorKind, JourneyChapterKind.after);
+    },
+  );
 
   test('no current week before placement starts', () {
     final journey = buildJourney(

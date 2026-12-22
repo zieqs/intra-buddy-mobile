@@ -93,7 +93,7 @@ LogbookSummary buildLogbookSummary(List<LogbookWeek> weeks, DateTime now) {
       submittedLate:
           week.isSubmitted &&
           week.submittedAt != null &&
-          _dateOnly(week.submittedAt!).isAfter(end),
+          _dateOnly(week.submittedAt!.toLocal()).isAfter(end),
     );
     infos.add(info);
     if (isCurrent) currentInfo = info;

@@ -29,4 +29,9 @@ void main() {
   test('shows a date after a week', () {
     expect(timeAgo(DateTime(2026, 10, 20), now: now), '20 Oct');
   });
+
+  test('formats the date using the local calendar day', () {
+    final local = DateTime(2026, 10, 20, 0, 30);
+    expect(timeAgo(local.toUtc(), now: now), '20 Oct');
+  });
 }

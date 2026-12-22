@@ -25,6 +25,7 @@ class JobController extends AsyncNotifier<List<JobApplication>> {
       if (previous != next) state = const AsyncLoading();
     });
     ref.watch(authUserIdProvider);
+    if (ref.read(authUserIdProvider) == null) return const [];
     final repo = ref.watch(jobRepositoryProvider);
     final result = await repo.loadApplications();
     return result.fold((failure) => throw failure, (items) => items);
@@ -72,14 +73,13 @@ class JobController extends AsyncNotifier<List<JobApplication>> {
     });
   }
 
-  Future<void> deleteApplication(int id) async {
+  Future<bool> deleteApplication(int id) async {
     final repo = ref.read(jobRepositoryProvider);
     final result = await repo.deleteApplication(id);
-    result.fold((failure) => state = AsyncError(failure, StackTrace.current), (
-      _,
-    ) {
+    return result.fold((_) => false, (_) {
       ref.invalidateSelf();
       ref.read(dashboardRefreshProvider.notifier).trigger();
+      return true;
     });
   }
 }

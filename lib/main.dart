@@ -6,8 +6,10 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'src/core/config/env_validation.dart';
 import 'src/core/constants/app_constants.dart';
 import 'src/core/network/timeout_client.dart';
+import 'src/core/storage/secure_local_storage.dart';
 import 'src/core/utils/app_logger.dart';
 import 'src/app/intra_buddy_app.dart';
 import 'src/features/journey/presentation/services/celebration_audio.dart';
@@ -20,19 +22,25 @@ void main() async {
   await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
   await dotenv.load(fileName: '.env');
 
-  final supabaseUrl = dotenv.env[AppConstants.supabaseUrlKey];
-  final supabaseAnonKey = dotenv.env[AppConstants.supabaseAnonKeyKey];
-
-  if (supabaseUrl == null || supabaseUrl.isEmpty) {
-    throw StateError('Missing SUPABASE_URL in .env');
+  final urlError = validateSupabaseConfig(
+    url: dotenv.env[AppConstants.supabaseUrlKey],
+    anonKey: dotenv.env[AppConstants.supabaseAnonKeyKey],
+  );
+  if (urlError != null) {
+    throw StateError(urlError);
   }
-  if (supabaseAnonKey == null || supabaseAnonKey.isEmpty) {
-    throw StateError('Missing SUPABASE_ANON_KEY in .env');
-  }
+  final supabaseUrl = dotenv.env[AppConstants.supabaseUrlKey]!.trim();
+  final supabaseAnonKey = dotenv.env[AppConstants.supabaseAnonKeyKey]!.trim();
 
   await Supabase.initialize(
     url: supabaseUrl,
     publishableKey: supabaseAnonKey,
+    authOptions: FlutterAuthClientOptions(
+      localStorage: SecureLocalStorage(
+        persistSessionKey:
+            'sb-${Uri.parse(supabaseUrl).host.split('.').first}-auth-token',
+      ),
+    ),
     // Fail instead of hanging forever when the device has no usable network.
     httpClient: TimeoutClient(http.Client(), const Duration(seconds: 10)),
   );

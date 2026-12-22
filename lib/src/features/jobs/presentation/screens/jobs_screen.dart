@@ -123,7 +123,20 @@ class JobsScreen extends ConsumerWidget {
     );
 
     if (confirmed != true || !context.mounted) return;
-    await ref.read(jobControllerProvider.notifier).deleteApplication(item.id);
+
+    final saving = showSavingOverlay(context, label: 'Deleting…');
+    final deleted = await ref
+        .read(jobControllerProvider.notifier)
+        .deleteApplication(item.id);
+    saving.remove();
+    if (!context.mounted) return;
+    if (!deleted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text("Couldn't delete the application. Try again."),
+        ),
+      );
+    }
   }
 }
 

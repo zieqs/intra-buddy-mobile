@@ -25,11 +25,23 @@ class TrailNode extends StatelessWidget {
     final isWeek = node.kind == JourneyNodeKind.week;
     final status = nodeStatusLabel(node, reference);
 
-    final (Color background, Color foreground, Color border) = switch (node.state) {
+    final (
+      Color background,
+      Color foreground,
+      Color border,
+    ) = switch (node.state) {
       JourneyNodeState.done => (context.blue, AppColors.white, context.blue),
       JourneyNodeState.current => (context.sun, context.sunText, context.sun),
-      JourneyNodeState.missed => (context.alert, AppColors.white, context.alert),
-      JourneyNodeState.locked => (context.ice, context.muted, context.lineStrong),
+      JourneyNodeState.missed => (
+        context.alert,
+        AppColors.white,
+        context.alert,
+      ),
+      JourneyNodeState.locked => (
+        context.ice,
+        context.muted,
+        context.lineStrong,
+      ),
       JourneyNodeState.open => (context.card, context.blue, context.line),
     };
 
@@ -38,11 +50,7 @@ class TrailNode extends StatelessWidget {
     final Widget content;
     if (isWeek) {
       content = node.state == JourneyNodeState.done
-          ? const Icon(
-              Icons.check_rounded,
-              size: 22,
-              color: AppColors.white,
-            )
+          ? const Icon(Icons.check_rounded, size: 22, color: AppColors.white)
           : node.state == JourneyNodeState.missed
           ? const Icon(
               Icons.priority_high_rounded,
@@ -60,11 +68,7 @@ class TrailNode extends StatelessWidget {
             );
     } else {
       content = node.state == JourneyNodeState.done
-          ? const Icon(
-              Icons.check_rounded,
-              size: 22,
-              color: AppColors.white,
-            )
+          ? const Icon(Icons.check_rounded, size: 22, color: AppColors.white)
           : node.state == JourneyNodeState.missed
           ? const Icon(
               Icons.priority_high_rounded,
@@ -146,16 +150,18 @@ class TrailNode extends StatelessWidget {
                         padding: const EdgeInsets.only(bottom: 2),
                         child: Text(
                           'UP NEXT',
-                          style: Theme.of(context).textTheme.labelSmall
-                              ?.copyWith(color: context.blue),
+                          style: Theme.of(
+                            context,
+                          ).textTheme.labelSmall?.copyWith(color: context.blue),
                         ),
                       ),
                     Text(
                       node.title,
-                      style: (isWeek
-                              ? Theme.of(context).textTheme.titleLarge
-                              : Theme.of(context).textTheme.titleMedium)
-                          ?.copyWith(color: context.ink),
+                      style:
+                          (isWeek
+                                  ? Theme.of(context).textTheme.titleLarge
+                                  : Theme.of(context).textTheme.titleMedium)
+                              ?.copyWith(color: context.ink),
                     ),
                     const SizedBox(height: 2),
                     Text(

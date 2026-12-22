@@ -18,6 +18,17 @@ class _RespondingClient extends http.BaseClient {
   }
 }
 
+class _StalledBodyClient extends http.BaseClient {
+  _StalledBodyClient(this.body);
+
+  final Stream<List<int>> body;
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) async {
+    return http.StreamedResponse(body, 200);
+  }
+}
+
 http.BaseRequest _request() =>
     http.Request('GET', Uri.parse('https://example.test/rest/v1'));
 
@@ -44,6 +55,23 @@ void main() {
       final response = await client.send(_request());
 
       expect(response.statusCode, 200);
+    });
+
+    test('fails when the response body stalls', () async {
+      final controller = StreamController<List<int>>();
+      addTearDown(controller.close);
+      final client = TimeoutClient(
+        _StalledBodyClient(controller.stream),
+        const Duration(milliseconds: 20),
+      );
+
+      final response = await client.send(_request());
+      controller.add(const [65]);
+
+      await expectLater(
+        response.stream.toBytes(),
+        throwsA(isA<TimeoutException>()),
+      );
     });
   });
 }

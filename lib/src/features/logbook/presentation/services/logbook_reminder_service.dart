@@ -18,8 +18,6 @@ class LogbookReminderService implements LogbookReminderScheduler {
 
   static final LogbookReminderService instance = LogbookReminderService._();
 
-  static const int _baseNotificationId = 5000;
-  static const int _maxWeeks = 30;
   static const int _testNotificationId = 5999;
 
   static const NotificationDetails _details = NotificationDetails(
@@ -38,6 +36,8 @@ class LogbookReminderService implements LogbookReminderScheduler {
       FlutterLocalNotificationsPlugin();
 
   bool _initialized = false;
+  bool _permissionRequested = false;
+  Future<void> _scheduleQueue = Future<void>.value();
 
   Future<void> init() async {
     if (_initialized) return;
@@ -80,21 +80,32 @@ class LogbookReminderService implements LogbookReminderScheduler {
   }
 
   /// Replaces all pending reminders with a fresh plan.
+  ///
+  /// Reschedules are serialized so overlapping journey reloads and sign-out
+  /// clears cannot interleave their cancel/schedule steps.
   @override
-  Future<void> reschedule(List<ReminderWeek> weeks) async {
+  Future<void> reschedule(List<ReminderWeek> weeks) {
+    final next = _scheduleQueue.then((_) => _reschedule(weeks));
+    _scheduleQueue = next.catchError((Object _) {});
+    return next;
+  }
+
+  Future<void> _reschedule(List<ReminderWeek> weeks) async {
     try {
       await init();
-      await _requestPermissions();
 
       for (
-        var id = _baseNotificationId + 1;
-        id <= _baseNotificationId + _maxWeeks;
+        var id = logbookReminderBaseId + 1;
+        id <= logbookReminderBaseId + logbookReminderMaxWeek;
         id++
       ) {
         await _plugin.cancel(id: id);
       }
 
       final plan = planLogbookReminders(weeks: weeks, now: DateTime.now());
+      if (plan.isEmpty) return;
+      await _requestPermissionsOnce();
+
       for (final reminder in plan) {
         await _plugin.zonedSchedule(
           id: reminder.id,
@@ -138,6 +149,12 @@ class LogbookReminderService implements LogbookReminderScheduler {
       );
       return false;
     }
+  }
+
+  Future<void> _requestPermissionsOnce() async {
+    if (_permissionRequested) return;
+    _permissionRequested = true;
+    await _requestPermissions();
   }
 
   Future<void> _requestPermissions() async {

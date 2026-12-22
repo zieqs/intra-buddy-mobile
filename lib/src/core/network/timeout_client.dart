@@ -15,8 +15,8 @@ class TimeoutClient extends http.BaseClient {
   final Duration _timeout;
 
   @override
-  Future<http.StreamedResponse> send(http.BaseRequest request) {
-    return _inner
+  Future<http.StreamedResponse> send(http.BaseRequest request) async {
+    final response = await _inner
         .send(request)
         .timeout(
           _timeout,
@@ -27,6 +27,16 @@ class TimeoutClient extends http.BaseClient {
             );
           },
         );
+    return http.StreamedResponse(
+      response.stream.timeout(_timeout),
+      response.statusCode,
+      contentLength: response.contentLength,
+      request: response.request,
+      headers: response.headers,
+      isRedirect: response.isRedirect,
+      persistentConnection: response.persistentConnection,
+      reasonPhrase: response.reasonPhrase,
+    );
   }
 
   @override

@@ -71,10 +71,29 @@ void main() {
     expect(streakFor(weeks, DateTime(2026, 10, 10)), 3);
   });
 
+  test('streak uses the local calendar day for late submissions', () {
+    final due = DateTime(2026, 9, 25);
+    final localNextDay = DateTime(2026, 9, 26, 0, 30);
+    final weeks = [
+      journeyWeek(1, due, submitted: true, submittedAt: localNextDay.toUtc()),
+    ];
+    expect(streakFor(weeks, DateTime(2026, 10, 10)), 0);
+  });
+
   test('a missed week resets the streak', () {
     final weeks = [
-      journeyWeek(1, DateTime(2026, 9, 25), submitted: true, submittedAt: DateTime(2026, 9, 25)),
-      journeyWeek(2, DateTime(2026, 10, 2), submitted: true, submittedAt: DateTime(2026, 10, 2)),
+      journeyWeek(
+        1,
+        DateTime(2026, 9, 25),
+        submitted: true,
+        submittedAt: DateTime(2026, 9, 25),
+      ),
+      journeyWeek(
+        2,
+        DateTime(2026, 10, 2),
+        submitted: true,
+        submittedAt: DateTime(2026, 10, 2),
+      ),
       journeyWeek(3, DateTime(2026, 10, 9)),
     ];
     expect(streakFor(weeks, DateTime(2026, 10, 20)), 0);
@@ -82,16 +101,36 @@ void main() {
 
   test('a late submission breaks the streak', () {
     final weeks = [
-      journeyWeek(1, DateTime(2026, 9, 25), submitted: true, submittedAt: DateTime(2026, 9, 25)),
-      journeyWeek(2, DateTime(2026, 10, 2), submitted: true, submittedAt: DateTime(2026, 10, 5)),
+      journeyWeek(
+        1,
+        DateTime(2026, 9, 25),
+        submitted: true,
+        submittedAt: DateTime(2026, 9, 25),
+      ),
+      journeyWeek(
+        2,
+        DateTime(2026, 10, 2),
+        submitted: true,
+        submittedAt: DateTime(2026, 10, 5),
+      ),
     ];
     expect(streakFor(weeks, DateTime(2026, 10, 20)), 0);
   });
 
   test('the in-progress week does not break the streak', () {
     final weeks = [
-      journeyWeek(1, DateTime(2026, 9, 25), submitted: true, submittedAt: DateTime(2026, 9, 25)),
-      journeyWeek(2, DateTime(2026, 10, 2), submitted: true, submittedAt: DateTime(2026, 10, 2)),
+      journeyWeek(
+        1,
+        DateTime(2026, 9, 25),
+        submitted: true,
+        submittedAt: DateTime(2026, 9, 25),
+      ),
+      journeyWeek(
+        2,
+        DateTime(2026, 10, 2),
+        submitted: true,
+        submittedAt: DateTime(2026, 10, 2),
+      ),
       journeyWeek(3, DateTime(2026, 10, 9)),
     ];
     expect(streakFor(weeks, DateTime(2026, 10, 5)), 2);
@@ -144,9 +183,7 @@ void main() {
   });
 
   test('legacy submitted with null submittedAt counts', () {
-    final weeks = [
-      journeyWeek(1, DateTime(2026, 9, 25), submitted: true),
-    ];
+    final weeks = [journeyWeek(1, DateTime(2026, 9, 25), submitted: true)];
     expect(streakFor(weeks, DateTime(2026, 10, 1)), 1);
   });
 

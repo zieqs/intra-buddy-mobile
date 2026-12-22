@@ -39,11 +39,13 @@ Journey buildJourney({
   required DateTime now,
 }) {
   final today = _day(now);
-  final sortedWeeks = [...weeks]..sort((a, b) => a.weekNumber.compareTo(b.weekNumber));
+  final sortedWeeks = [...weeks]
+    ..sort((a, b) => a.weekNumber.compareTo(b.weekNumber));
 
   final placementStarted =
       semesterStart == null || !today.isBefore(_day(semesterStart));
-  final weeksEnded = sortedWeeks.isNotEmpty &&
+  final weeksEnded =
+      sortedWeeks.isNotEmpty &&
       _day(sortedWeeks.last.weekEndDate).isBefore(today);
   int? currentWeekNumber;
   if (placementStarted && !weeksEnded) {
@@ -62,10 +64,10 @@ Journey buildJourney({
   for (final item in checklist) {
     final chapter = phaseFor(item, semesterStart, semesterEnd);
     final due = item.dueDate;
-    final overdue = !item.isCompleted &&
-        due != null &&
-        _day(due).isBefore(today);
-    final locked = !item.isCompleted &&
+    final overdue =
+        !item.isCompleted && due != null && _day(due).isBefore(today);
+    final locked =
+        !item.isCompleted &&
         chapter == JourneyChapterKind.after &&
         semesterEnd != null &&
         today.isBefore(_day(semesterEnd));
@@ -207,7 +209,7 @@ int streakFor(List<LogbookWeek> weeks, DateTime now) {
     if (expectedWeek != null && week.weekNumber != expectedWeek) break;
 
     final submitted = week.submittedAt;
-    if (submitted != null && _day(submitted).isAfter(end)) break;
+    if (submitted != null && _day(submitted.toLocal()).isAfter(end)) break;
 
     count++;
     expectedWeek = week.weekNumber - 1;

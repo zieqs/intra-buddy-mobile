@@ -8,8 +8,8 @@ part of 'user_model.dart';
 
 UserModel _$UserModelFromJson(Map<String, dynamic> json) => UserModel(
   id: json['id'] as String,
-  email: json['email'] as String,
-  fullName: json['full_name'] as String,
+  email: json['email'] as String? ?? '',
+  fullName: json['full_name'] as String? ?? '',
   studentId: json['student_id'] as String?,
   phoneNumber: json['phone_number'] as String?,
   role: json['role'] as String? ?? 'student',

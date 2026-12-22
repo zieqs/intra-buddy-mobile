@@ -1,0 +1,5 @@
+# Copy to android/key.properties (gitignored) and point storeFile at your release keystore.
+storePassword=your-store-password
+keyPassword=your-key-password
+keyAlias=upload
+storeFile=/absolute/path/to/upload-keystore.jks

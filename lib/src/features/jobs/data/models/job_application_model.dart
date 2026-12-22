@@ -1,4 +1,5 @@
 import 'package:json_annotation/json_annotation.dart';
+import '../../../../core/utils/json_parse.dart';
 import '../../domain/entities/job_application.dart';
 
 part 'job_application_model.g.dart';
@@ -12,9 +13,10 @@ class JobApplicationModel {
 
   final String? position;
 
-  @JsonKey(name: 'application_date')
+  @JsonKey(name: 'application_date', fromJson: parseJsonDateTime)
   final DateTime applicationDate;
 
+  @JsonKey(defaultValue: 'Pending')
   final String status;
   final String? notes;
 

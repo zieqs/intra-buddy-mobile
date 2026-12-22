@@ -56,9 +56,9 @@ class _SavingOverlay extends StatelessWidget {
                   const SizedBox(height: AppSpacing.sm),
                   Text(
                     label,
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: context.muted,
-                    ),
+                    style: Theme.of(
+                      context,
+                    ).textTheme.bodyMedium?.copyWith(color: context.muted),
                   ),
                 ],
               ),

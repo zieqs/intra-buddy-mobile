@@ -32,8 +32,8 @@ class DocumentRemoteDataSource {
       throw Exception('File exceeds 5 MB limit');
     }
 
-    final ext = filePath.split('.').last;
-    final timestamp = DateTime.now().millisecondsSinceEpoch;
+    final ext = documentFileExtension(filePath);
+    final timestamp = DateTime.now().microsecondsSinceEpoch;
     final storagePath = documentStoragePath(
       userId: _userId,
       filePath: filePath,
@@ -45,37 +45,72 @@ class DocumentRemoteDataSource {
         .upload(
           storagePath,
           file,
-          fileOptions: const FileOptions(upsert: true),
+          fileOptions: const FileOptions(upsert: false),
         );
 
-    final response = await supabase
-        .from('digital_wallet_items')
-        .insert({
-          'student_id': _userId,
-          'item_name': itemName,
-          'file_path': storagePath,
-          'file_type': ext,
-          'notes': notes,
-        })
-        .select()
-        .single();
-
-    return response;
+    try {
+      return await supabase
+          .from('digital_wallet_items')
+          .insert({
+            'student_id': _userId,
+            'item_name': itemName,
+            'file_path': storagePath,
+            'file_type': ext,
+            'notes': notes,
+          })
+          .select()
+          .single();
+    } catch (_) {
+      // Do not leave an orphaned object if the database row fails to insert.
+      try {
+        await supabase.storage.from('student-documents').remove([storagePath]);
+      } catch (_) {
+        // Best effort cleanup; preserve the original insert failure.
+      }
+      rethrow;
+    }
   }
 
-  Future<Uint8List> downloadDocument(String storagePath) {
+  Future<Uint8List> downloadDocument(String storagePath) async {
+    _requireOwnedStoragePath(storagePath);
     return supabase.storage.from('student-documents').download(storagePath);
   }
 
   Future<void> renameDocument(int id, String itemName) async {
-    await supabase
+    final renamed = await supabase
         .from('digital_wallet_items')
         .update({'item_name': itemName})
-        .eq('id', id);
+        .eq('id', id)
+        .eq('student_id', _userId)
+        .select('id');
+    if (renamed.isEmpty) {
+      throw Exception('Document not found for the signed-in student');
+    }
   }
 
   Future<void> deleteDocument(int id, String storagePath) async {
-    await supabase.storage.from('student-documents').remove([storagePath]);
-    await supabase.from('digital_wallet_items').delete().eq('id', id);
+    _requireOwnedStoragePath(storagePath);
+    final deleted = await supabase
+        .from('digital_wallet_items')
+        .delete()
+        .eq('id', id)
+        .eq('student_id', _userId)
+        .select('id');
+    if (deleted.isEmpty) {
+      throw Exception('Document not found for the signed-in student');
+    }
+
+    try {
+      await supabase.storage.from('student-documents').remove([storagePath]);
+    } catch (_) {
+      // The row is already gone; a leftover storage object is less harmful
+      // than reporting a failed delete for a document the user cannot see.
+    }
+  }
+
+  void _requireOwnedStoragePath(String storagePath) {
+    if (!storagePath.startsWith('$_userId/')) {
+      throw Exception('Document is not owned by the signed-in student');
+    }
   }
 }

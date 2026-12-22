@@ -20,7 +20,9 @@ final profileControllerProvider =
 class ProfileController extends AsyncNotifier<StudentProfile> {
   @override
   Future<StudentProfile> build() async {
-    ref.watch(authUserIdProvider);
+    if (ref.watch(authUserIdProvider) == null) {
+      return const StudentProfile(id: '', email: '', fullName: '');
+    }
     final repo = ref.watch(profileRepositoryProvider);
     final result = await repo.loadProfile();
     return result.fold((failure) => throw failure, (profile) => profile);
@@ -30,13 +32,29 @@ class ProfileController extends AsyncNotifier<StudentProfile> {
     required String fullName,
     String? phoneNumber,
   }) async {
+    final userId = ref.read(authUserIdProvider);
     final repo = ref.read(profileRepositoryProvider);
     final result = await repo.updateProfile(
       fullName: fullName,
       phoneNumber: phoneNumber,
     );
     return result.fold((_) => false, (profile) {
-      state = AsyncData(profile);
+      if (ref.mounted && ref.read(authUserIdProvider) == userId) {
+        state = AsyncData(profile);
+      }
+      return true;
+    });
+  }
+
+  /// Reloads the profile without replacing loaded data on failure.
+  Future<bool> refresh() async {
+    final userId = ref.read(authUserIdProvider);
+    final repo = ref.read(profileRepositoryProvider);
+    final result = await repo.loadProfile();
+    return result.fold((_) => false, (profile) {
+      if (ref.mounted && ref.read(authUserIdProvider) == userId) {
+        state = AsyncData(profile);
+      }
       return true;
     });
   }

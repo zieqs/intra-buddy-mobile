@@ -12,7 +12,7 @@ ChecklistItemModel _$ChecklistItemModelFromJson(Map<String, dynamic> json) =>
       checklistItemId: (json['checklist_item_id'] as num).toInt(),
       title: json['title'] as String,
       description: json['description'] as String?,
-      isCompleted: json['is_completed'] as bool,
+      isCompleted: json['is_completed'] as bool? ?? false,
       isRequired: json['is_required'] as bool? ?? true,
       completedAt: json['completed_at'] == null
           ? null
@@ -21,7 +21,7 @@ ChecklistItemModel _$ChecklistItemModelFromJson(Map<String, dynamic> json) =>
       dueDate: json['due_date'] == null
           ? null
           : DateTime.parse(json['due_date'] as String),
-      displayOrder: (json['display_order'] as num).toInt(),
+      displayOrder: (json['display_order'] as num?)?.toInt() ?? 0,
     );
 
 Map<String, dynamic> _$ChecklistItemModelToJson(ChecklistItemModel instance) =>

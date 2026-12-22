@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:math';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../domain/entities/chat_message.dart';
@@ -24,7 +23,7 @@ final messagesProvider = FutureProvider.family<List<ChatMessage>, String>((
   ref,
   sessionId,
 ) async {
-  ref.watch(authUserIdProvider);
+  if (ref.watch(authUserIdProvider) == null) return const [];
   final repo = ref.watch(chatRepositoryProvider);
   final result = await repo.loadMessages(sessionId);
   return result.fold((failure) => throw failure, (messages) => messages);
@@ -33,7 +32,7 @@ final messagesProvider = FutureProvider.family<List<ChatMessage>, String>((
 class SessionsNotifier extends AsyncNotifier<List<ChatSession>> {
   @override
   Future<List<ChatSession>> build() async {
-    ref.watch(authUserIdProvider);
+    if (ref.watch(authUserIdProvider) == null) return const [];
     final repo = ref.watch(chatRepositoryProvider);
     final result = await repo.loadSessions();
     return result.fold((failure) => throw failure, (sessions) => sessions);
@@ -42,7 +41,10 @@ class SessionsNotifier extends AsyncNotifier<List<ChatSession>> {
   Future<String> findOrCreateSession() async {
     final repo = ref.read(chatRepositoryProvider);
     final result = await repo.findOrCreateTodaySession();
-    return result.fold((failure) => throw failure, (session) => session!.id);
+    return result.fold((failure) => throw failure, (session) {
+      ref.invalidateSelf();
+      return session!.id;
+    });
   }
 
   Future<String> createNewSession() async {
@@ -53,10 +55,12 @@ class SessionsNotifier extends AsyncNotifier<List<ChatSession>> {
     return id;
   }
 
-  Future<void> deleteSession(String id) async {
+  Future<bool> deleteSession(String id) async {
     final repo = ref.read(chatRepositoryProvider);
-    await repo.deleteSession(id);
-    ref.invalidateSelf();
+    final result = await repo.deleteSession(id);
+    final deleted = result.isRight();
+    if (deleted) ref.invalidateSelf();
+    return deleted;
   }
 }
 
@@ -66,11 +70,15 @@ class ChatProcessingState {
   final ChatProcessingPhase phase;
   final String? sessionId;
   final String? fullContent;
+  final int? matchedFaqId;
+  final String? errorMessage;
 
   const ChatProcessingState({
     this.phase = ChatProcessingPhase.idle,
     this.sessionId,
     this.fullContent,
+    this.matchedFaqId,
+    this.errorMessage,
   });
 
   static const idle = ChatProcessingState();
@@ -80,18 +88,26 @@ final chatControllerProvider =
     NotifierProvider<ChatController, ChatProcessingState>(ChatController.new);
 
 class ChatController extends Notifier<ChatProcessingState> {
-  Timer? _thinkingTimer;
-  bool _disposed = false;
+  int _sessionGeneration = 0;
+  bool _completing = false;
 
   @override
   ChatProcessingState build() {
     ref.watch(authUserIdProvider);
-    ref.onDispose(() => _disposed = true);
+    _completing = false;
+    final generation = ++_sessionGeneration;
+    ref.onDispose(() {
+      if (_sessionGeneration == generation) _sessionGeneration++;
+    });
     return const ChatProcessingState();
   }
 
   static const _fallbackMessage =
       "I'm sorry, I couldn't find an answer. Please try rephrasing or contact your coordinator.";
+  static const _sendFailureMessage =
+      "Couldn't send your message. Check your connection and try again.";
+  static const _replyFailureMessage =
+      "Couldn't save the reply. Check your connection and try again.";
 
   Future<void> sendMessage({
     required String sessionId,
@@ -99,15 +115,28 @@ class ChatController extends Notifier<ChatProcessingState> {
   }) async {
     if (state.phase != ChatProcessingPhase.idle) return;
 
+    final generation = _sessionGeneration;
     final repo = ref.read(chatRepositoryProvider);
-
-    await repo.addMessage(sessionId: sessionId, role: 'user', content: content);
-    ref.invalidate(messagesProvider(sessionId));
-
+    // Enter thinking before the first await so a second send can't slip past
+    // the idle check while the user message is still being persisted.
     state = ChatProcessingState(
       phase: ChatProcessingPhase.thinking,
       sessionId: sessionId,
     );
+
+    final addResult = await repo.addMessage(
+      sessionId: sessionId,
+      role: 'user',
+      content: content,
+    );
+    if (generation != _sessionGeneration) return;
+    if (addResult.isLeft()) {
+      state = const ChatProcessingState(errorMessage: _sendFailureMessage);
+      return;
+    }
+    if (state.phase != ChatProcessingPhase.thinking) return;
+    ref.invalidate(messagesProvider(sessionId));
+    ref.invalidate(sessionsProvider);
 
     final answerResult = await repo.findAnswer(content);
     final answerText = answerResult.fold(
@@ -115,17 +144,27 @@ class ChatController extends Notifier<ChatProcessingState> {
       (faqMessage) => faqMessage?.content ?? _fallbackMessage,
     );
 
-    if (_disposed || state.phase != ChatProcessingPhase.thinking) return;
+    if (generation != _sessionGeneration ||
+        state.phase != ChatProcessingPhase.thinking) {
+      return;
+    }
 
     final delay = Duration(milliseconds: 800 + Random().nextInt(400));
     await Future.delayed(delay);
 
-    if (_disposed || state.phase != ChatProcessingPhase.thinking) return;
+    if (generation != _sessionGeneration ||
+        state.phase != ChatProcessingPhase.thinking) {
+      return;
+    }
 
     state = ChatProcessingState(
       phase: ChatProcessingPhase.streaming,
       sessionId: sessionId,
       fullContent: answerText,
+      matchedFaqId: answerResult.fold(
+        (_) => null,
+        (faqMessage) => faqMessage?.matchedFaqId,
+      ),
     );
   }
 
@@ -137,20 +176,30 @@ class ChatController extends Notifier<ChatProcessingState> {
       state = const ChatProcessingState();
       return;
     }
+    if (_completing) return;
+    _completing = true;
 
+    final generation = _sessionGeneration;
     final repo = ref.read(chatRepositoryProvider);
-    await repo.addMessage(
+    final result = await repo.addMessage(
       sessionId: currentState.sessionId!,
       role: 'assistant',
       content: currentState.fullContent!,
+      matchedFaqId: currentState.matchedFaqId,
     );
+    if (generation != _sessionGeneration) return;
+    _completing = false;
+    if (result.isLeft()) {
+      state = const ChatProcessingState(errorMessage: _replyFailureMessage);
+      return;
+    }
     ref.invalidate(messagesProvider(currentState.sessionId!));
+    ref.invalidate(sessionsProvider);
     state = const ChatProcessingState();
   }
 
   void stopStreaming() {
     if (state.phase == ChatProcessingPhase.thinking) {
-      _thinkingTimer?.cancel();
       state = const ChatProcessingState();
       return;
     }
@@ -161,7 +210,6 @@ class ChatController extends Notifier<ChatProcessingState> {
   }
 
   void cancel() {
-    _thinkingTimer?.cancel();
     state = const ChatProcessingState();
   }
 }

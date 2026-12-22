@@ -76,7 +76,9 @@ void main() {
     expect(find.text('Submitted late'), findsOneWidget);
   });
 
-  testWidgets('does not allow marking before the semester starts', (tester) async {
+  testWidgets('does not allow marking before the semester starts', (
+    tester,
+  ) async {
     final weeks = List.generate(12, (index) {
       final number = index + 1;
       return journeyWeek(

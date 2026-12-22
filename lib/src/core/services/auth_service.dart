@@ -62,6 +62,25 @@ class AuthService {
     return _client.auth.signOut();
   }
 
+  Future<void> requestPasswordReset(String email) {
+    return _client.auth.resetPasswordForEmail(email.trim());
+  }
+
+  Future<supabase.AuthResponse> verifyRecoveryCode({
+    required String email,
+    required String code,
+  }) {
+    return _client.auth.verifyOTP(
+      type: supabase.OtpType.recovery,
+      email: email.trim(),
+      token: code.trim(),
+    );
+  }
+
+  Future<supabase.UserResponse> updatePassword(String password) {
+    return _client.auth.updateUser(supabase.UserAttributes(password: password));
+  }
+
   bool isValidStudentEmail(String email) {
     return email.trim().toLowerCase().endsWith(AppConstants.studentEmailDomain);
   }

@@ -9,8 +9,10 @@ import 'package:intra_buddy_mobile_v2/src/core/providers/auth_state_provider.dar
 
 class _FakeJobRepository implements JobRepository {
   bool failWrites = false;
+  bool failDeletes = false;
   int addCalls = 0;
   int updateCalls = 0;
+  int deleteCalls = 0;
   final List<JobApplication> items = [];
 
   @override
@@ -60,7 +62,12 @@ class _FakeJobRepository implements JobRepository {
   }
 
   @override
-  Future<Result<void>> deleteApplication(int id) async => const Right(null);
+  Future<Result<void>> deleteApplication(int id) async {
+    deleteCalls++;
+    if (failDeletes) return const Left(ServerFailure('offline'));
+    items.removeWhere((item) => item.id == id);
+    return const Right(null);
+  }
 }
 
 void main() {
@@ -69,6 +76,14 @@ void main() {
 
   setUp(() async {
     repo = _FakeJobRepository();
+    repo.items.add(
+      JobApplication(
+        id: 1,
+        companyName: 'Acme',
+        applicationDate: DateTime(2026, 1, 1),
+        status: 'Pending',
+      ),
+    );
     container = ProviderContainer(
       overrides: [
         jobRepositoryProvider.overrideWithValue(repo),
@@ -124,6 +139,30 @@ void main() {
           .updateApplication(id: 7, companyName: 'Acme', status: 'Interview');
 
       expect(saved, isFalse);
+    });
+  });
+
+  group('deleteApplication', () {
+    test('reports success and removes the item', () async {
+      final deleted = await container
+          .read(jobControllerProvider.notifier)
+          .deleteApplication(1);
+
+      expect(deleted, isTrue);
+      expect(repo.deleteCalls, 1);
+      expect(container.read(jobControllerProvider).value, isEmpty);
+    });
+
+    test('keeps the loaded list and reports false on failure', () async {
+      repo.failDeletes = true;
+
+      final deleted = await container
+          .read(jobControllerProvider.notifier)
+          .deleteApplication(1);
+
+      expect(deleted, isFalse);
+      expect(container.read(jobControllerProvider).hasError, isFalse);
+      expect(container.read(jobControllerProvider).value, hasLength(1));
     });
   });
 }

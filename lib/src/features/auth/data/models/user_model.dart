@@ -6,8 +6,11 @@ part 'user_model.g.dart';
 @JsonSerializable()
 class UserModel {
   final String id;
+
+  @JsonKey(defaultValue: '')
   final String email;
-  @JsonKey(name: 'full_name')
+
+  @JsonKey(name: 'full_name', defaultValue: '')
   final String fullName;
   @JsonKey(name: 'student_id')
   final String? studentId;

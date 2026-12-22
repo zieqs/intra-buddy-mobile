@@ -1,4 +1,5 @@
 import 'package:json_annotation/json_annotation.dart';
+import '../../../../core/utils/json_parse.dart';
 import '../../domain/entities/chat_session.dart';
 
 part 'chat_session_model.g.dart';
@@ -8,10 +9,10 @@ class ChatSessionModel {
   final String id;
   final String? title;
 
-  @JsonKey(name: 'created_at')
+  @JsonKey(name: 'created_at', fromJson: parseJsonDateTime)
   final DateTime createdAt;
 
-  @JsonKey(name: 'updated_at')
+  @JsonKey(name: 'updated_at', fromJson: parseJsonDateTime)
   final DateTime updatedAt;
 
   const ChatSessionModel({

@@ -22,8 +22,10 @@ class ProfileRemoteDataSource {
     required String fullName,
     String? phoneNumber,
   }) async {
-    final payload = <String, dynamic>{'full_name': fullName};
-    if (phoneNumber != null) payload['phone_number'] = phoneNumber;
+    final payload = <String, dynamic>{
+      'full_name': fullName,
+      'phone_number': phoneNumber,
+    };
 
     final response = await supabase
         .from('users')

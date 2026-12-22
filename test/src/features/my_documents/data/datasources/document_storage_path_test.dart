@@ -51,4 +51,11 @@ void main() {
 
     expect(path, 'uid-1/1.bin');
   });
+
+  test('derives extension from the basename only', () {
+    expect(documentFileExtension('/cache/CV.PDF'), 'pdf');
+    expect(documentFileExtension('/cache/my.cv.final.pdf'), 'pdf');
+    expect(documentFileExtension('/folder.with.dot/offer-letter'), 'bin');
+    expect(documentFileExtension('/cache/file.'), 'bin');
+  });
 }

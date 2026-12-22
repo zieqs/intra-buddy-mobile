@@ -16,6 +16,7 @@ class _FakeNotificationRepository implements NotificationRepository {
 
   List<AppNotification> items;
   bool failWrites = false;
+  bool failLoads = false;
   bool failArchiveOne = false;
   bool failArchiveRead = false;
   int markAllCalls = 0;
@@ -27,16 +28,30 @@ class _FakeNotificationRepository implements NotificationRepository {
   int archivedLoadCalls = 0;
   bool failRestore = false;
   int restoreCalls = 0;
+  Completer<void>? loadGate;
+  Completer<void>? writeGate;
+  final List<Completer<void>?> loadGates = [];
+  List<int>? archiveReadIds;
 
   @override
   Future<Result<List<AppNotification>>> loadNotifications() async {
     loadCalls++;
-    return Right(items);
+    final snapshot = items;
+    if (loadGates.isNotEmpty) {
+      final queued = loadGates.removeAt(0);
+      if (queued != null) await queued.future;
+    }
+    final gate = loadGate;
+    if (gate != null) await gate.future;
+    if (failLoads) return const Left(ServerFailure('offline'));
+    return Right(snapshot);
   }
 
   @override
   Future<Result<void>> markAsRead(int id) async {
     markedIds.add(id);
+    final gate = writeGate;
+    if (gate != null) await gate.future;
     if (failWrites) return const Left(ServerFailure('write failed'));
     items = items
         .map((n) => n.id == id ? _asRead(n) : n)
@@ -47,16 +62,22 @@ class _FakeNotificationRepository implements NotificationRepository {
   @override
   Future<Result<void>> markAllAsRead() async {
     markAllCalls++;
+    final gate = writeGate;
+    if (gate != null) await gate.future;
     if (failWrites) return const Left(ServerFailure('write failed'));
     items = items.map(_asRead).toList(growable: false);
     return const Right(null);
   }
 
   @override
-  Future<Result<int>> archiveReadNotifications() async {
+  Future<Result<List<int>>> archiveReadNotifications() async {
     archiveReadCalls++;
     if (failArchiveRead) return const Left(ServerFailure('clear failed'));
-    return Right(items.where((n) => n.isRead).length);
+    final ids = archiveReadIds;
+    if (ids != null) return Right(ids);
+    return Right(
+      items.where((n) => n.isRead).map((n) => n.id).toList(growable: false),
+    );
   }
 
   @override
@@ -90,12 +111,30 @@ AppNotification _asRead(AppNotification n) => AppNotification(
   createdAt: n.createdAt,
 );
 
+final _testUserProvider = NotifierProvider<_TestUserNotifier, String?>(
+  _TestUserNotifier.new,
+);
+
+class _TestUserNotifier extends Notifier<String?> {
+  @override
+  String? build() => 'student-1';
+
+  void setUser(String? id) => state = id;
+}
+
 class _FakeRealtimeSource implements NotificationRealtimeSource {
   void Function()? onChange;
 
   @override
-  void watch({required void Function() onChange}) {
+  Future<void> watch({required void Function() onChange}) async {
     this.onChange = onChange;
+  }
+}
+
+class _ThrowingRealtimeSource implements NotificationRealtimeSource {
+  @override
+  Future<void> watch({required void Function() onChange}) async {
+    throw Exception('realtime down');
   }
 }
 
@@ -158,16 +197,49 @@ void main() {
 
       expect(container.read(unreadNotificationCountProvider), 0);
     });
+
+    test(
+      'reports zero while the new account loads or after its load fails',
+      () async {
+        final scoped = ProviderContainer(
+          retry: (retryCount, error) => null,
+          overrides: [
+            authUserIdProvider.overrideWith(
+              (ref) => ref.watch(_testUserProvider),
+            ),
+            notificationRepositoryProvider.overrideWithValue(repo),
+            notificationRealtimeProvider.overrideWithValue(realtime),
+          ],
+        );
+        addTearDown(scoped.dispose);
+        scoped.listen(notificationControllerProvider, (_, _) {});
+        await scoped.read(notificationControllerProvider.future);
+        expect(scoped.read(unreadNotificationCountProvider), 2);
+
+        final gate = Completer<void>();
+        repo.loadGate = gate;
+        repo.failLoads = true;
+        scoped.read(_testUserProvider.notifier).setUser('student-2');
+        await scoped.pump();
+        expect(scoped.read(unreadNotificationCountProvider), 0);
+
+        gate.complete();
+        await scoped.pump();
+        await scoped.pump();
+        expect(scoped.read(unreadNotificationCountProvider), 0);
+      },
+    );
   });
 
   group('markAsRead', () {
     test('marks only the tapped notification as read', () async {
       await setUpContainer();
 
-      await container
+      final marked = await container
           .read(notificationControllerProvider.notifier)
           .markAsRead(1);
 
+      expect(marked, isTrue);
       final items = container.read(notificationControllerProvider).requireValue;
       expect(items.firstWhere((n) => n.id == 1).isRead, isTrue);
       expect(items.firstWhere((n) => n.id == 2).isRead, isFalse);
@@ -177,10 +249,11 @@ void main() {
     test('does not write again for an already-read notification', () async {
       await setUpContainer();
 
-      await container
+      final marked = await container
           .read(notificationControllerProvider.notifier)
           .markAsRead(3);
 
+      expect(marked, isTrue);
       expect(repo.markedIds, isEmpty);
     });
 
@@ -188,24 +261,112 @@ void main() {
       await setUpContainer();
       repo.failWrites = true;
 
-      await container
+      final marked = await container
           .read(notificationControllerProvider.notifier)
           .markAsRead(1);
 
+      expect(marked, isFalse);
       final items = container.read(notificationControllerProvider).requireValue;
       expect(items.firstWhere((n) => n.id == 1).isRead, isFalse);
       expect(container.read(unreadNotificationCountProvider), 2);
     });
+
+    test(
+      'rollback keeps notifications that arrived during the write',
+      () async {
+        await setUpContainer();
+        final gate = Completer<void>();
+        repo.writeGate = gate;
+        repo.failWrites = true;
+        final pending = container
+            .read(notificationControllerProvider.notifier)
+            .markAsRead(1);
+
+        repo.items = [
+          AppNotification(
+            id: 99,
+            title: 'Arrived during write',
+            isRead: false,
+            createdAt: DateTime(2026, 10, 27),
+          ),
+          ...repo.items,
+        ];
+        realtime.onChange!();
+        await container.pump();
+        await container.pump();
+        expect(
+          container
+              .read(notificationControllerProvider)
+              .requireValue
+              .any((n) => n.id == 99),
+          isTrue,
+        );
+
+        gate.complete();
+        await pending;
+        await container.pump();
+
+        final items = container
+            .read(notificationControllerProvider)
+            .requireValue;
+        expect(items.any((n) => n.id == 99), isTrue);
+        expect(items.firstWhere((n) => n.id == 1).isRead, isFalse);
+      },
+    );
+
+    test(
+      'does not restore the previous account list after an account switch',
+      () async {
+        final scoped = ProviderContainer(
+          overrides: [
+            authUserIdProvider.overrideWith(
+              (ref) => ref.watch(_testUserProvider),
+            ),
+            notificationRepositoryProvider.overrideWithValue(repo),
+            notificationRealtimeProvider.overrideWithValue(realtime),
+          ],
+        );
+        addTearDown(scoped.dispose);
+        scoped.listen(notificationControllerProvider, (_, _) {});
+        await scoped.read(notificationControllerProvider.future);
+
+        final gate = Completer<void>();
+        repo.writeGate = gate;
+        repo.failWrites = true;
+        final pending = scoped
+            .read(notificationControllerProvider.notifier)
+            .markAsRead(1);
+        repo.writeGate = null;
+        repo.items = [
+          AppNotification(
+            id: 20,
+            title: 'Account B update',
+            isRead: false,
+            createdAt: DateTime(2026, 10, 27),
+          ),
+        ];
+        scoped.read(_testUserProvider.notifier).setUser('student-2');
+        await scoped.read(notificationControllerProvider.future);
+
+        gate.complete();
+        await pending;
+        await scoped.pump();
+
+        final items = scoped.read(notificationControllerProvider).requireValue;
+        expect(items.single.title, 'Account B update');
+      },
+    );
   });
 
   group('markAllAsRead', () {
     test('marks every notification as read', () async {
       await setUpContainer();
 
-      await container
+      final marked = await container
           .read(notificationControllerProvider.notifier)
           .markAllAsRead();
 
+      expect(marked, isTrue);
       expect(repo.markAllCalls, 1);
       expect(container.read(unreadNotificationCountProvider), 0);
     });
@@ -214,15 +375,167 @@ void main() {
       await setUpContainer();
       repo.failWrites = true;
 
-      await container
+      final marked = await container
           .read(notificationControllerProvider.notifier)
           .markAllAsRead();
 
+      expect(marked, isFalse);
       expect(container.read(unreadNotificationCountProvider), 2);
     });
+
+    test(
+      'rollback keeps notifications that arrived during the write',
+      () async {
+        await setUpContainer();
+        final gate = Completer<void>();
+        repo.writeGate = gate;
+        repo.failWrites = true;
+        final pending = container
+            .read(notificationControllerProvider.notifier)
+            .markAllAsRead();
+
+        repo.items = [
+          AppNotification(
+            id: 99,
+            title: 'Arrived during write',
+            isRead: false,
+            createdAt: DateTime(2026, 10, 27),
+          ),
+          ...repo.items,
+        ];
+        realtime.onChange!();
+        await container.pump();
+        await container.pump();
+
+        gate.complete();
+        await pending;
+        await container.pump();
+
+        final items = container
+            .read(notificationControllerProvider)
+            .requireValue;
+        expect(items.any((n) => n.id == 99), isTrue);
+        expect(items.firstWhere((n) => n.id == 1).isRead, isFalse);
+      },
+    );
+  });
+
+  group('refresh', () {
+    test('reports failure and keeps the loaded list', () async {
+      await setUpContainer();
+      repo.failLoads = true;
+
+      final refreshed = await container
+          .read(notificationControllerProvider.notifier)
+          .refresh();
+
+      expect(refreshed, isFalse);
+      expect(container.read(notificationControllerProvider).hasError, isFalse);
+      expect(
+        container.read(notificationControllerProvider).requireValue,
+        hasLength(3),
+      );
+    });
+
+    test('ignores an older refresh that finishes after a newer one', () async {
+      await setUpContainer();
+      final older = Completer<void>();
+      final newer = Completer<void>();
+      repo.loadGates.addAll([older, newer]);
+      final first = container
+          .read(notificationControllerProvider.notifier)
+          .refresh();
+      repo.items = [
+        AppNotification(
+          id: 20,
+          title: 'Newer inbox',
+          isRead: false,
+          createdAt: DateTime(2026, 10, 28),
+        ),
+      ];
+      final second = container
+          .read(notificationControllerProvider.notifier)
+          .refresh();
+
+      newer.complete();
+      await second;
+      older.complete();
+      await first;
+      await container.pump();
+
+      final items = container.read(notificationControllerProvider).requireValue;
+      expect(items.single.title, 'Newer inbox');
+    });
+
+    test(
+      'does not overwrite the new account inbox with a late refresh',
+      () async {
+        final scoped = ProviderContainer(
+          overrides: [
+            authUserIdProvider.overrideWith(
+              (ref) => ref.watch(_testUserProvider),
+            ),
+            notificationRepositoryProvider.overrideWithValue(repo),
+            notificationRealtimeProvider.overrideWithValue(realtime),
+          ],
+        );
+        addTearDown(scoped.dispose);
+        scoped.listen(notificationControllerProvider, (_, _) {});
+        await scoped.read(notificationControllerProvider.future);
+
+        final gate = Completer<void>();
+        repo.loadGate = gate;
+        final pending = scoped
+            .read(notificationControllerProvider.notifier)
+            .refresh();
+        repo.loadGate = null;
+        repo.items = [
+          AppNotification(
+            id: 20,
+            title: 'Account B inbox',
+            isRead: false,
+            createdAt: DateTime(2026, 10, 27),
+          ),
+        ];
+        scoped.read(_testUserProvider.notifier).setUser('student-2');
+        await scoped.read(notificationControllerProvider.future);
+        expect(
+          scoped.read(notificationControllerProvider).requireValue.single.title,
+          'Account B inbox',
+        );
+
+        gate.complete();
+        await pending;
+        await scoped.pump();
+
+        expect(
+          scoped.read(notificationControllerProvider).requireValue.single.title,
+          'Account B inbox',
+        );
+      },
+    );
   });
 
   group('realtime', () {
+    test('loads the inbox even when realtime setup fails', () async {
+      final scoped = ProviderContainer(
+        retry: (retryCount, error) => null,
+        overrides: [
+          authUserIdProvider.overrideWithValue('student-1'),
+          notificationRepositoryProvider.overrideWithValue(repo),
+          notificationRealtimeProvider.overrideWithValue(
+            _ThrowingRealtimeSource(),
+          ),
+        ],
+      );
+      addTearDown(scoped.dispose);
+
+      final items = await scoped.read(notificationControllerProvider.future);
+
+      expect(items, hasLength(3));
+      expect(scoped.read(notificationControllerProvider).hasError, isFalse);
+    });
+
     test('refreshes the inbox when a database change arrives', () async {
       await setUpContainer();
       expect(repo.loadCalls, 1);
@@ -344,6 +657,25 @@ void main() {
         3,
       );
     });
+
+    test('removes only the notifications archived by the server', () async {
+      await setUpContainer();
+      await container
+          .read(notificationControllerProvider.notifier)
+          .markAsRead(2);
+      repo.archiveReadIds = [3];
+      repo.items = repo.items.map(_asRead).toList();
+
+      final cleared = await container
+          .read(notificationControllerProvider.notifier)
+          .archiveReadNotifications();
+
+      expect(cleared, 1);
+      final items = container.read(notificationControllerProvider).requireValue;
+      expect(items.any((n) => n.id == 3), isFalse);
+      expect(items.any((n) => n.id == 1), isTrue);
+      expect(items.any((n) => n.id == 2), isTrue);
+    });
   });
 
   group('session changes', () {
@@ -355,7 +687,7 @@ void main() {
         overrides: [
           authUserIdProvider.overrideWith((ref) {
             final auth = ref.watch(authStateProvider);
-            return auth.hasValue ? auth.value?.session?.user.id : 'student-1';
+            return auth.hasValue ? 'student-2' : 'student-1';
           }),
           notificationRepositoryProvider.overrideWithValue(repo),
           notificationRealtimeProvider.overrideWithValue(realtime),
@@ -375,6 +707,7 @@ void main() {
       authEvents.add(const AuthState(AuthChangeEvent.signedOut, null));
       await Future<void>.delayed(Duration.zero);
       await container.pump();
+      await container.read(notificationControllerProvider.future);
 
       expect(repo.loadCalls, 2);
     });

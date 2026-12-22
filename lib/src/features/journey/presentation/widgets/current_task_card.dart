@@ -22,9 +22,7 @@ class CurrentTaskCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final current = node;
-    final content = current == null
-        ? _empty(context)
-        : _task(context, current);
+    final content = current == null ? _empty(context) : _task(context, current);
 
     return Container(
       padding: const EdgeInsets.all(AppSpacing.lg),

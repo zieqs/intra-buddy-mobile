@@ -72,6 +72,45 @@ class AuthRepositoryImpl implements AuthRepository {
   }
 
   @override
+  Future<Result<void>> requestPasswordReset({required String email}) async {
+    try {
+      await dataSource.requestPasswordReset(email: email);
+      return const Right(null);
+    } on supabase.AuthException catch (e) {
+      return Left(AuthFailure(e.message));
+    } catch (e) {
+      return Left(ServerFailure(e.toString()));
+    }
+  }
+
+  @override
+  Future<Result<void>> verifyRecoveryCode({
+    required String email,
+    required String code,
+  }) async {
+    try {
+      await dataSource.verifyRecoveryCode(email: email, code: code);
+      return const Right(null);
+    } on supabase.AuthException catch (e) {
+      return Left(AuthFailure(e.message));
+    } catch (e) {
+      return Left(ServerFailure(e.toString()));
+    }
+  }
+
+  @override
+  Future<Result<void>> updatePassword({required String newPassword}) async {
+    try {
+      await dataSource.updatePassword(password: newPassword);
+      return const Right(null);
+    } on supabase.AuthException catch (e) {
+      return Left(AuthFailure(e.message));
+    } catch (e) {
+      return Left(ServerFailure(e.toString()));
+    }
+  }
+
+  @override
   Result<User> getCurrentUser() {
     final supabaseUser = dataSource.currentUser;
     if (supabaseUser == null) {

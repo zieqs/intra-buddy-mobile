@@ -40,8 +40,7 @@ class JourneyNode {
       return state == JourneyNodeState.current ||
           state == JourneyNodeState.missed;
     }
-    return state == JourneyNodeState.open ||
-        state == JourneyNodeState.missed;
+    return state == JourneyNodeState.open || state == JourneyNodeState.missed;
   }
 }
 

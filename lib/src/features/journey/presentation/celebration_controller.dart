@@ -13,7 +13,8 @@ Future<void> celebrate({
   required CelebrationFeedback feedback,
   required bool soundEnabled,
 }) async {
-  final weeks = journey
+  final weeks =
+      journey
           .chapterFor(JourneyChapterKind.during)
           ?.nodes
           .where((item) => item.isWeek)

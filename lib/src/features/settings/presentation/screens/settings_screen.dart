@@ -1,57 +1,26 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:url_launcher/url_launcher.dart';
 import '../../../../app/theme/app_colors.dart';
-import '../../../../core/utils/coordinator_contact.dart';
+import '../../../../app/ui/saving_overlay.dart';
 import '../../../auth/presentation/providers/auth_controller.dart';
-import '../../../enrollment/presentation/providers/enrollment_provider.dart';
-import '../../../enrollment/presentation/widgets/semester_card.dart';
 import '../../../journey/presentation/celebration_sound_settings.dart';
 import '../../../logbook/presentation/services/logbook_reminder_service.dart';
+import '../providers/app_version_provider.dart';
 
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final soundEnabled =
-        ref.watch(celebrationSoundEnabledProvider).value ?? true;
-    final enrollment = ref.watch(currentEnrollmentProvider);
-    final contact = configuredCoordinatorContact();
+    final soundState = ref.watch(celebrationSoundEnabledProvider);
+    final appVersion = ref.watch(appVersionProvider);
 
     return Scaffold(
       appBar: AppBar(title: const Text('Settings')),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          enrollment.when(
-            loading: () => const SemesterCard(loading: true),
-            error: (error, _) => SemesterCard(
-              error: true,
-              caption: 'Check your connection and try again.',
-              onRetry: () => ref.invalidate(currentEnrollmentProvider),
-              onContact: contact == null
-                  ? null
-                  : () => launchUrl(
-                      contact,
-                      mode: LaunchMode.externalApplication,
-                    ),
-            ),
-            data: (value) => SemesterCard(
-              enrollment: value,
-              caption: value == null
-                  ? 'Ask your coordinator to enroll you in your INTRA session.'
-                  : 'Not your session? Contact your coordinator.',
-              onContact: contact == null
-                  ? null
-                  : () => launchUrl(
-                      contact,
-                      mode: LaunchMode.externalApplication,
-                    ),
-            ),
-          ),
-          const SizedBox(height: 16),
           Card(
             child: Column(
               children: [
@@ -62,7 +31,7 @@ class SettingsScreen extends ConsumerWidget {
                   ),
                   title: const Text('App Version'),
                   trailing: Text(
-                    '1.0.0+1',
+                    appVersion.value ?? '',
                     style: TextStyle(color: context.muted),
                   ),
                 ),
@@ -101,10 +70,24 @@ class SettingsScreen extends ConsumerWidget {
                   subtitle: const Text(
                     'A short chime when you complete a step',
                   ),
-                  value: soundEnabled,
-                  onChanged: (value) => ref
-                      .read(celebrationSoundEnabledProvider.notifier)
-                      .setEnabled(value),
+                  value: soundState.value ?? false,
+                  onChanged: soundState.hasValue
+                      ? (value) async {
+                          final messenger = ScaffoldMessenger.of(context);
+                          final saved = await ref
+                              .read(celebrationSoundEnabledProvider.notifier)
+                              .setEnabled(value);
+                          if (!saved) {
+                            messenger.showSnackBar(
+                              const SnackBar(
+                                content: Text(
+                                  "Couldn't save the sound setting. Try again.",
+                                ),
+                              ),
+                            );
+                          }
+                        }
+                      : null,
                 ),
                 const Divider(height: 1, indent: 16, endIndent: 16),
                 ListTile(
@@ -137,7 +120,26 @@ class SettingsScreen extends ConsumerWidget {
                       ),
                     );
                     if (confirmed == true) {
-                      await ref.read(authControllerProvider.notifier).signOut();
+                      if (!context.mounted) return;
+                      final messenger = ScaffoldMessenger.of(context);
+                      final saving = showSavingOverlay(
+                        context,
+                        label: 'Signing out…',
+                      );
+                      final signedOut = await ref
+                          .read(authControllerProvider.notifier)
+                          .signOut();
+                      saving.remove();
+                      if (!context.mounted) return;
+                      if (!signedOut) {
+                        messenger.showSnackBar(
+                          const SnackBar(
+                            content: Text(
+                              'Could not sign out. Please try again.',
+                            ),
+                          ),
+                        );
+                      }
                     }
                   },
                 ),
