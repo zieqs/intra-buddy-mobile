@@ -53,6 +53,7 @@ The live project is the source of truth right now.
 | 20261217003703 | harden_storage_policies_and_buckets | yes |
 | 20261217003731 | harden_rls_privileges_and_helpers | yes |
 | 20261217003936 | drop_legacy_signup_trigger_stubs | yes |
+| 20261222114534 | academic_programme_duration | yes |
 
 ## Security changes already applied
 
