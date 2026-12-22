@@ -5,6 +5,20 @@ Companion design: `docs/design/2026-12-22-intra-duration-modes-design.md`
 Shared backend: Supabase project used by both the Flutter mobile app and Nuxt
 web dashboard (separate repos).
 
+**Backend status (2026-12-22):** The shared Supabase project already has the
+shared backend migrations applied (latest version `20261222120238`), and the
+mobile implementation is complete. The web dashboard work is the remaining
+client-side task. Do not re-apply or duplicate the shared SQL. The database
+already provides: `academic_programmes.intra_duration_weeks` (13 active
+programmes; BNS/BCE = 24, the rest = 18), `get_academic_options()` returning
+duration, server-owned 18/24-week rows, audited
+`manage_student_record` action `'programme'` (payload keys `reason`,
+`programme_id`; application statuses `Pending/Interview/Offer/Rejected/Accepted`),
+and `get_coordinator_dashboard().durationCounts` (`18`, `24`, `unset`).
+`complete_academic_profile(p_programme_id, p_semester_id default null)` is used
+by the mobile app. SQL regression checks live in
+`supabase/verification/20261222_intra_duration_modes.sql`.
+
 **How to use this file:** give this to the web agent and/or the mobile agent.
 Both must follow the shared database contract below; do not implement a second
 source of truth in one client. The full design doc covers rationale and edge
