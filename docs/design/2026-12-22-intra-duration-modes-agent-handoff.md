@@ -6,7 +6,7 @@ Shared backend: Supabase project used by both the Flutter mobile app and Nuxt
 web dashboard (separate repos).
 
 **Backend status (2026-12-22):** The shared Supabase project already has the
-shared backend migrations applied (latest version `20261222120238`), and the
+shared backend migrations applied (latest version `20261222121448`), and the
 mobile implementation is complete. The web dashboard work is the remaining
 client-side task. Do not re-apply or duplicate the shared SQL. The database
 already provides: `academic_programmes.intra_duration_weeks` (13 active

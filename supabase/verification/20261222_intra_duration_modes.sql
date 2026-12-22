@@ -299,6 +299,30 @@ begin
   exception when sqlstate 'P0409' then
     null;
   end;
+
+  -- Legacy/unmatched academic values (e.g. Demo Institute) must allow the
+  -- student to replace them with an active catalogue programme.
+  update public.users
+  set institute = 'Demo Institute', programme_code = 'DEMO-IT',
+      programme_short_name = 'Demo IT', level_of_study = 'Diploma'
+  where id = v_uid;
+  update public.student_semesters
+  set duration_weeks = null, placement_start_date = null, placement_end_date = null
+  where student_id = v_uid and semester_id = v_open_id;
+  delete from public.weekly_logbook_tracking
+  where student_id = v_uid and semester_id = v_open_id;
+  perform public.complete_academic_profile(v_bse_id, v_open_id);
+  select u.programme_short_name, ss.duration_weeks,
+         (select count(*) from public.weekly_logbook_tracking w
+          where w.student_id = v_uid and w.semester_id = v_open_id)
+  into v_programme, v_duration, v_weeks
+  from public.users u
+  join public.student_semesters ss on ss.student_id = u.id and ss.semester_id = v_open_id
+  where u.id = v_uid;
+  if v_programme <> 'BSE' or v_duration <> 18 or v_weeks <> 18 then
+    raise exception 'legacy unmatched programme replacement failed (%, %, %)',
+      v_programme, v_duration, v_weeks;
+  end if;
 end $$;
 
 -- 5. Multi-enrollment: explicit p_semester_id targets the requested enrollment.
