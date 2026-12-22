@@ -13,6 +13,7 @@ abstract class AuthRepository {
     required String fullName,
     required String studentId,
     required String phone,
+    required int programmeId,
   });
 
   Future<Result<void>> signOut();

@@ -45,6 +45,7 @@ class AuthService {
     required String fullName,
     required String studentId,
     required String phone,
+    required int programmeId,
   }) {
     return _client.auth.signUp(
       email: email,
@@ -54,6 +55,7 @@ class AuthService {
         'student_id': studentId,
         'phone_number': phone,
         'role': 'student',
+        'programme_id': programmeId,
       },
     );
   }

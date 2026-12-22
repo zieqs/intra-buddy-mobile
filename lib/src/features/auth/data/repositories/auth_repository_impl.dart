@@ -40,6 +40,7 @@ class AuthRepositoryImpl implements AuthRepository {
     required String fullName,
     required String studentId,
     required String phone,
+    required int programmeId,
   }) async {
     try {
       final response = await dataSource.signUp(
@@ -48,6 +49,7 @@ class AuthRepositoryImpl implements AuthRepository {
         fullName: fullName,
         studentId: studentId,
         phone: phone,
+        programmeId: programmeId,
       );
       final supabaseUser = response.user;
       if (supabaseUser == null) {

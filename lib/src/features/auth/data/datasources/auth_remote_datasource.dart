@@ -19,6 +19,7 @@ class AuthRemoteDataSource {
     required String fullName,
     required String studentId,
     required String phone,
+    required int programmeId,
   }) {
     return authService.signUpStudent(
       email: email,
@@ -26,6 +27,7 @@ class AuthRemoteDataSource {
       fullName: fullName,
       studentId: studentId,
       phone: phone,
+      programmeId: programmeId,
     );
   }
 

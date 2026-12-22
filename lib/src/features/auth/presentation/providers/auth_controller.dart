@@ -107,6 +107,7 @@ class AuthController extends AsyncNotifier<User?> {
     required String fullName,
     required String studentId,
     required String phone,
+    required int programmeId,
   }) async {
     state = const AsyncLoading();
     final repo = ref.read(authRepositoryProvider);
@@ -116,6 +117,7 @@ class AuthController extends AsyncNotifier<User?> {
       fullName: fullName,
       studentId: studentId,
       phone: phone,
+      programmeId: programmeId,
     );
     result.fold((failure) {
       final message = failure is AuthFailure

@@ -9,6 +9,9 @@ import '../../../../core/constants/app_constants.dart';
 import '../../../../core/services/auth_service.dart';
 import '../../../../core/providers/auth_state_provider.dart';
 import '../../../../core/utils/coordinator_contact.dart';
+import '../../../academic_profile/domain/entities/academic_programme.dart';
+import '../../../academic_profile/presentation/providers/academic_profile_provider.dart';
+import '../../../academic_profile/presentation/widgets/programme_picker.dart';
 import '../../../enrollment/domain/entities/enrollment.dart';
 import '../../../enrollment/presentation/providers/enrollment_provider.dart';
 import '../../../enrollment/presentation/widgets/semester_card.dart';
@@ -33,6 +36,8 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
   final _phoneController = TextEditingController();
   final _passwordController = TextEditingController();
   final _confirmPasswordController = TextEditingController();
+  AcademicProgramme? _selectedProgramme;
+  String? _programmeError;
   bool _obscurePassword = true;
   bool _obscureConfirm = true;
   int _stepIndex = 0;
@@ -48,7 +53,7 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
     super.dispose();
   }
 
-  void _nextStep() {
+  void _nextFromAboutYou() {
     final openSemester = ref.read(openSemesterProvider);
     final canProceed =
         openSemester.hasError ||
@@ -58,11 +63,28 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
     setState(() => _stepIndex = 1);
   }
 
-  void _previousStep() {
+  void _nextFromProgramme() {
+    if (_selectedProgramme == null) {
+      setState(() => _programmeError = 'Please select your programme');
+      return;
+    }
+    setState(() {
+      _programmeError = null;
+      _stepIndex = 2;
+    });
+  }
+
+  void _previousToAboutYou() {
     setState(() => _stepIndex = 0);
   }
 
+  void _previousToProgramme() {
+    setState(() => _stepIndex = 1);
+  }
+
   void _submit() {
+    final programme = _selectedProgramme;
+    if (programme == null) return;
     if (!_step2FormKey.currentState!.validate()) return;
 
     ref
@@ -73,6 +95,7 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
           fullName: _nameController.text.trim(),
           studentId: _studentIdController.text.trim(),
           phone: _phoneController.text.trim(),
+          programmeId: programme.id,
         );
   }
 
@@ -114,10 +137,11 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
                   style: Theme.of(context).textTheme.headlineLarge,
                 ),
                 const SizedBox(height: 24),
-                StepIndicator(totalSteps: 2, currentStep: _stepIndex),
+                StepIndicator(totalSteps: 3, currentStep: _stepIndex),
                 const SizedBox(height: 24),
                 if (_stepIndex == 0) _buildStep1(authService, openSemester),
-                if (_stepIndex == 1) _buildStep2(authCtrl),
+                if (_stepIndex == 1) _buildProgrammeStep(openSemester),
+                if (_stepIndex == 2) _buildStep2(authCtrl),
                 const SizedBox(height: 16),
                 TextButton(
                   onPressed: () => context.go('/login'),
@@ -223,11 +247,81 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
           ),
           const SizedBox(height: 24),
           ElevatedButton(
-            onPressed: canProceed ? _nextStep : null,
+            onPressed: canProceed ? _nextFromAboutYou : null,
             child: const Text('NEXT'),
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildProgrammeStep(AsyncValue<Enrollment?> openSemester) {
+    final programmes = ref.watch(academicProgrammesProvider);
+    final semesterStart = openSemester.hasValue
+        ? openSemester.value?.startDate
+        : null;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text('Your Programme', style: Theme.of(context).textTheme.titleLarge),
+        const SizedBox(height: 16),
+        programmes.when(
+          loading: () => const Padding(
+            padding: EdgeInsets.symmetric(vertical: 24),
+            child: Center(child: CircularProgressIndicator()),
+          ),
+          error: (error, _) => Column(
+            children: [
+              const Text("Couldn't load programmes"),
+              const SizedBox(height: 8),
+              TextButton(
+                onPressed: () => ref.invalidate(academicProgrammesProvider),
+                child: const Text('Try again'),
+              ),
+            ],
+          ),
+          data: (options) => ProgrammePicker(
+            programmes: options,
+            selected: _selectedProgramme,
+            semesterStart: semesterStart,
+            onChanged: (programme) {
+              setState(() {
+                _selectedProgramme = programme;
+                _programmeError = null;
+              });
+            },
+          ),
+        ),
+        if (_programmeError != null) ...[
+          const SizedBox(height: 12),
+          Text(
+            _programmeError!,
+            style: Theme.of(
+              context,
+            ).textTheme.bodySmall?.copyWith(color: context.alert),
+          ),
+        ],
+        const SizedBox(height: 24),
+        Row(
+          children: [
+            Expanded(
+              child: OutlinedButton(
+                onPressed: _previousToAboutYou,
+                child: const Text('BACK'),
+              ),
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              flex: 2,
+              child: ElevatedButton(
+                onPressed: programmes.hasValue ? _nextFromProgramme : null,
+                child: const Text('NEXT'),
+              ),
+            ),
+          ],
+        ),
+      ],
     );
   }
 
@@ -348,7 +442,7 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
             children: [
               Expanded(
                 child: OutlinedButton(
-                  onPressed: _previousStep,
+                  onPressed: _previousToProgramme,
                   child: const Text('BACK'),
                 ),
               ),

@@ -251,6 +251,63 @@ void main() {
     },
   );
 
+  test('signUp forwards the programme id to the repository', () async {
+    final auth = _MockAuthService();
+    when(() => auth.currentUser).thenReturn(null);
+    final repo = _MockAuthRepository();
+    when(
+      () => repo.signUp(
+        email: 'student@s.unikl.edu.my',
+        password: 'password123',
+        fullName: 'John Doe',
+        studentId: '01234567890',
+        phone: '0123456789',
+        programmeId: 11,
+      ),
+    ).thenAnswer(
+      (_) async => const Right(
+        app.User(
+          id: 'student-1',
+          email: 'student@s.unikl.edu.my',
+          fullName: 'John Doe',
+        ),
+      ),
+    );
+
+    final container = ProviderContainer(
+      overrides: [
+        authServiceProvider.overrideWithValue(auth),
+        authRepositoryProvider.overrideWithValue(repo),
+      ],
+    );
+    addTearDown(container.dispose);
+    container.listen(authControllerProvider, (_, _) {});
+    await container.read(authControllerProvider.future);
+
+    await container
+        .read(authControllerProvider.notifier)
+        .signUp(
+          email: 'student@s.unikl.edu.my',
+          password: 'password123',
+          fullName: 'John Doe',
+          studentId: '01234567890',
+          phone: '0123456789',
+          programmeId: 11,
+        );
+
+    expect(container.read(authControllerProvider).value?.id, 'student-1');
+    verify(
+      () => repo.signUp(
+        email: 'student@s.unikl.edu.my',
+        password: 'password123',
+        fullName: 'John Doe',
+        studentId: '01234567890',
+        phone: '0123456789',
+        programmeId: 11,
+      ),
+    ).called(1);
+  });
+
   test('setDisplayName updates the cached header user', () async {
     final auth = _MockAuthService();
     final supabaseUser = _MockSupabaseUser();

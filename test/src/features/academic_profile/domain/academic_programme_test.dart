@@ -13,7 +13,10 @@ void main() {
         intraDurationWeeks: 18,
       );
 
-      expect(programme.placementEnd(DateTime(2027, 3, 1)), DateTime(2027, 7, 5));
+      expect(
+        programme.placementEnd(DateTime(2027, 3, 1)),
+        DateTime(2027, 7, 5),
+      );
     });
 
     test('computes the 24-week end date from the start date', () {
@@ -26,7 +29,10 @@ void main() {
         intraDurationWeeks: 24,
       );
 
-      expect(programme.placementEnd(DateTime(2027, 3, 1)), DateTime(2027, 8, 16));
+      expect(
+        programme.placementEnd(DateTime(2027, 3, 1)),
+        DateTime(2027, 8, 16),
+      );
     });
   });
 }

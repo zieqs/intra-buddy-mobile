@@ -11,6 +11,8 @@ class _MockAuthResponse extends Mock implements AuthResponse {}
 
 class _MockUserResponse extends Mock implements UserResponse {}
 
+class _MockSupabaseUser extends Mock implements User {}
+
 void main() {
   late _MockAuthRemoteDataSource dataSource;
   late AuthRepositoryImpl repository;
@@ -22,6 +24,53 @@ void main() {
 
   Failure? failureOf(Result<void> result) =>
       result.fold((failure) => failure, (_) => null);
+
+  group('signUp', () {
+    test('forwards programmeId to the datasource', () async {
+      final response = _MockAuthResponse();
+      final user = _MockSupabaseUser();
+      when(
+        () => dataSource.signUp(
+          email: 'student@s.unikl.edu.my',
+          password: 'password123',
+          fullName: 'John Doe',
+          studentId: '01234567890',
+          phone: '0123456789',
+          programmeId: 11,
+        ),
+      ).thenAnswer((_) async => response);
+      when(() => response.user).thenReturn(user);
+      when(() => user.id).thenReturn('student-1');
+      when(() => user.email).thenReturn('student@s.unikl.edu.my');
+      when(() => user.userMetadata).thenReturn({
+        'full_name': 'John Doe',
+        'student_id': '01234567890',
+        'phone_number': '0123456789',
+        'role': 'student',
+      });
+
+      final result = await repository.signUp(
+        email: 'student@s.unikl.edu.my',
+        password: 'password123',
+        fullName: 'John Doe',
+        studentId: '01234567890',
+        phone: '0123456789',
+        programmeId: 11,
+      );
+
+      expect(result.isRight(), isTrue);
+      verify(
+        () => dataSource.signUp(
+          email: 'student@s.unikl.edu.my',
+          password: 'password123',
+          fullName: 'John Doe',
+          studentId: '01234567890',
+          phone: '0123456789',
+          programmeId: 11,
+        ),
+      ).called(1);
+    });
+  });
 
   group('requestPasswordReset', () {
     const email = 'student@s.unikl.edu.my';

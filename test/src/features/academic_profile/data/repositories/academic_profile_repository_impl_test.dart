@@ -43,37 +43,24 @@ void main() {
 
       final result = await repository.loadProgrammes();
 
-      result.fold(
-        (failure) => fail(failure.message),
-        (programmes) {
-          expect(programmes, hasLength(2));
-          expect(
-            programmes.first,
-            isA<AcademicProgramme>()
-                .having((p) => p.id, 'id', 11)
-                .having((p) => p.institute, 'institute', 'MIIT')
-                .having((p) => p.programmeCode, 'programmeCode', 'A28')
-                .having(
-                  (p) => p.programmeShortName,
-                  'programmeShortName',
-                  'BSE2',
-                )
-                .having((p) => p.levelOfStudy, 'levelOfStudy', 'BACHELOR')
-                .having(
-                  (p) => p.intraDurationWeeks,
-                  'intraDurationWeeks',
-                  18,
-                ),
-          );
-          expect(programmes.last.intraDurationWeeks, 24);
-        },
-      );
+      result.fold((failure) => fail(failure.message), (programmes) {
+        expect(programmes, hasLength(2));
+        expect(
+          programmes.first,
+          isA<AcademicProgramme>()
+              .having((p) => p.id, 'id', 11)
+              .having((p) => p.institute, 'institute', 'MIIT')
+              .having((p) => p.programmeCode, 'programmeCode', 'A28')
+              .having((p) => p.programmeShortName, 'programmeShortName', 'BSE2')
+              .having((p) => p.levelOfStudy, 'levelOfStudy', 'BACHELOR')
+              .having((p) => p.intraDurationWeeks, 'intraDurationWeeks', 18),
+        );
+        expect(programmes.last.intraDurationWeeks, 24);
+      });
     });
 
     test('maps a datasource error to ServerFailure', () async {
-      when(
-        () => dataSource.loadProgrammes(),
-      ).thenThrow(Exception('offline'));
+      when(() => dataSource.loadProgrammes()).thenThrow(Exception('offline'));
 
       final result = await repository.loadProgrammes();
 

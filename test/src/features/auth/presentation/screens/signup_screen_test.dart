@@ -1,22 +1,63 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intra_buddy_mobile_v2/src/features/academic_profile/domain/entities/academic_programme.dart';
+import 'package:intra_buddy_mobile_v2/src/features/academic_profile/presentation/providers/academic_profile_provider.dart';
+import 'package:intra_buddy_mobile_v2/src/features/auth/presentation/providers/auth_controller.dart';
 import 'package:intra_buddy_mobile_v2/src/features/auth/presentation/screens/signup_screen.dart';
 import 'package:intra_buddy_mobile_v2/src/features/enrollment/domain/entities/enrollment.dart';
 import 'package:intra_buddy_mobile_v2/src/features/enrollment/presentation/providers/enrollment_provider.dart';
 
-Enrollment _openSemester() {
+const _bse = AcademicProgramme(
+  id: 11,
+  institute: 'MIIT',
+  programmeCode: 'A28',
+  programmeShortName: 'BSE2',
+  levelOfStudy: 'BACHELOR',
+  intraDurationWeeks: 18,
+);
+
+const _bns = AcademicProgramme(
+  id: 12,
+  institute: 'MIIT',
+  programmeCode: 'A30',
+  programmeShortName: 'BNS',
+  levelOfStudy: 'BACHELOR',
+  intraDurationWeeks: 24,
+);
+
+class _RecordingAuthController extends AuthController {
+  bool called = false;
+  int? programmeId;
+
+  @override
+  Future<void> signUp({
+    required String email,
+    required String password,
+    required String fullName,
+    required String studentId,
+    required String phone,
+    required int programmeId,
+  }) async {
+    called = true;
+    this.programmeId = programmeId;
+  }
+}
+
+Enrollment _openSemester({DateTime? startDate, DateTime? endDate}) {
   return Enrollment(
     semesterId: 2,
     name: 'INTRA Session 2 2026/2027',
-    startDate: DateTime(2027, 2, 8),
-    endDate: DateTime(2027, 6, 14),
+    startDate: startDate ?? DateTime(2027, 2, 8),
+    endDate: endDate ?? DateTime(2027, 6, 14),
   );
 }
 
 Future<void> _pumpSignup(
   WidgetTester tester, {
   Future<Enrollment?> Function()? openSemester,
+  Future<List<AcademicProgramme>> Function()? programmes,
+  _RecordingAuthController? authController,
 }) async {
   await tester.pumpWidget(
     ProviderScope(
@@ -24,6 +65,11 @@ Future<void> _pumpSignup(
         openSemesterProvider.overrideWith(
           (ref) => openSemester?.call() ?? Future.value(_openSemester()),
         ),
+        academicProgrammesProvider.overrideWith(
+          (ref) => programmes?.call() ?? Future.value(const [_bse, _bns]),
+        ),
+        if (authController != null)
+          authControllerProvider.overrideWith(() => authController),
       ],
       child: const MaterialApp(home: SignupScreen()),
     ),
@@ -46,6 +92,18 @@ Future<void> _tapNext(WidgetTester tester) async {
   await tester.pumpAndSettle();
   await tester.tap(find.text('NEXT'));
   await tester.pumpAndSettle();
+}
+
+Future<void> _selectProgramme(WidgetTester tester, String label) async {
+  await tester.tap(find.text(label));
+  await tester.pumpAndSettle();
+}
+
+Future<void> _advanceToSecurity(WidgetTester tester) async {
+  await _fillStep1(tester);
+  await _tapNext(tester);
+  await _selectProgramme(tester, 'BSE2 — 18 weeks');
+  await _tapNext(tester);
 }
 
 void main() {
@@ -75,7 +133,7 @@ void main() {
       await _fillStep1(tester);
       await _tapNext(tester);
 
-      expect(find.text('Secure Your Account'), findsNothing);
+      expect(find.text('Your Programme'), findsNothing);
     });
 
     testWidgets('does not block signup when the lookup fails', (tester) async {
@@ -98,13 +156,50 @@ void main() {
       expect(find.text('NEXT'), findsOneWidget);
     });
 
-    testWidgets('navigates to step 2 after valid step 1', (tester) async {
+    testWidgets('navigates to the programme step after valid step 1', (
+      tester,
+    ) async {
       await _pumpSignup(tester);
 
       await _fillStep1(tester);
       await _tapNext(tester);
 
-      expect(find.text('Secure Your Account'), findsOneWidget);
+      expect(find.text('Your Programme'), findsOneWidget);
+      expect(find.text('BSE2 — 18 weeks'), findsOneWidget);
+    });
+
+    testWidgets('shows programme duration and end date from session start', (
+      tester,
+    ) async {
+      await _pumpSignup(
+        tester,
+        openSemester: () async => _openSemester(
+          startDate: DateTime(2027, 3, 1),
+          endDate: DateTime(2027, 8, 16),
+        ),
+      );
+
+      await _fillStep1(tester);
+      await _tapNext(tester);
+
+      await _selectProgramme(tester, 'BSE2 — 18 weeks');
+      expect(find.text('Ends 5 Jul 2027'), findsOneWidget);
+
+      await _selectProgramme(tester, 'BNS — 24 weeks');
+      expect(find.text('Ends 16 Aug 2027'), findsOneWidget);
+    });
+
+    testWidgets('requires a programme selection before continuing', (
+      tester,
+    ) async {
+      await _pumpSignup(tester);
+
+      await _fillStep1(tester);
+      await _tapNext(tester);
+      await _tapNext(tester);
+
+      expect(find.text('Please select your programme'), findsOneWidget);
+      expect(find.text('Secure Your Account'), findsNothing);
     });
 
     testWidgets('shows validation errors on empty step 1', (tester) async {
@@ -115,25 +210,64 @@ void main() {
       expect(find.text('Please enter your full name'), findsOneWidget);
     });
 
-    testWidgets('shows Back button on step 2', (tester) async {
-      await _pumpSignup(tester);
+    testWidgets('shows a retry when programmes fail to load', (tester) async {
+      await _pumpSignup(
+        tester,
+        programmes: () async => throw Exception('offline'),
+      );
 
       await _fillStep1(tester);
       await _tapNext(tester);
 
-      expect(find.text('BACK'), findsOneWidget);
+      expect(find.text("Couldn't load programmes"), findsOneWidget);
+      expect(find.text('Try again'), findsOneWidget);
     });
 
-    testWidgets('navigates back to step 1 from step 2', (tester) async {
+    testWidgets('shows Back button on security step', (tester) async {
+      await _pumpSignup(tester);
+
+      await _advanceToSecurity(tester);
+
+      expect(find.text('BACK'), findsOneWidget);
+      expect(find.text('Secure Your Account'), findsOneWidget);
+    });
+
+    testWidgets('back from programme returns to About You', (tester) async {
       await _pumpSignup(tester);
 
       await _fillStep1(tester);
       await _tapNext(tester);
-
+      await tester.ensureVisible(find.text('BACK'));
       await tester.tap(find.text('BACK'));
       await tester.pumpAndSettle();
 
       expect(find.text('About You'), findsOneWidget);
+    });
+
+    testWidgets('back from security returns to programme step', (tester) async {
+      await _pumpSignup(tester);
+
+      await _advanceToSecurity(tester);
+      await tester.ensureVisible(find.text('BACK'));
+      await tester.tap(find.text('BACK'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Your Programme'), findsOneWidget);
+    });
+
+    testWidgets('submits the selected programme id', (tester) async {
+      final authController = _RecordingAuthController();
+      await _pumpSignup(tester, authController: authController);
+
+      await _advanceToSecurity(tester);
+      await tester.enterText(find.byType(TextFormField).at(0), 'password123');
+      await tester.enterText(find.byType(TextFormField).at(1), 'password123');
+      await tester.ensureVisible(find.text('Continue to Sign Up'));
+      await tester.tap(find.text('Continue to Sign Up'));
+      await tester.pump();
+
+      expect(authController.called, isTrue);
+      expect(authController.programmeId, _bse.id);
     });
   });
 }
