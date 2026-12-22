@@ -82,7 +82,7 @@ void main() {
 
     test('uses the PostgrestException message in ServerFailure', () async {
       when(() => dataSource.completeProfile(11)).thenThrow(
-        PostgrestException(
+        const PostgrestException(
           message:
               'Your programme is already set. Contact your coordinator to change it.',
           code: 'P0409',

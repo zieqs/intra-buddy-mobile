@@ -26,9 +26,15 @@ const _bns = AcademicProgramme(
   intraDurationWeeks: 24,
 );
 
-class _RecordingAuthController extends AuthController {
+class _SignUpCapture {
   bool called = false;
   int? programmeId;
+}
+
+class _RecordingAuthController extends AuthController {
+  _RecordingAuthController(this._capture);
+
+  final _SignUpCapture _capture;
 
   @override
   Future<void> signUp({
@@ -39,8 +45,8 @@ class _RecordingAuthController extends AuthController {
     required String phone,
     required int programmeId,
   }) async {
-    called = true;
-    this.programmeId = programmeId;
+    _capture.called = true;
+    _capture.programmeId = programmeId;
   }
 }
 
@@ -57,7 +63,7 @@ Future<void> _pumpSignup(
   WidgetTester tester, {
   Future<Enrollment?> Function()? openSemester,
   Future<List<AcademicProgramme>> Function()? programmes,
-  _RecordingAuthController? authController,
+  _SignUpCapture? signUpCapture,
 }) async {
   await tester.pumpWidget(
     ProviderScope(
@@ -68,8 +74,10 @@ Future<void> _pumpSignup(
         academicProgrammesProvider.overrideWith(
           (ref) => programmes?.call() ?? Future.value(const [_bse, _bns]),
         ),
-        if (authController != null)
-          authControllerProvider.overrideWith(() => authController),
+        if (signUpCapture != null)
+          authControllerProvider.overrideWith(
+            () => _RecordingAuthController(signUpCapture),
+          ),
       ],
       child: const MaterialApp(home: SignupScreen()),
     ),
@@ -256,8 +264,8 @@ void main() {
     });
 
     testWidgets('submits the selected programme id', (tester) async {
-      final authController = _RecordingAuthController();
-      await _pumpSignup(tester, authController: authController);
+      final capture = _SignUpCapture();
+      await _pumpSignup(tester, signUpCapture: capture);
 
       await _advanceToSecurity(tester);
       await tester.enterText(find.byType(TextFormField).at(0), 'password123');
@@ -266,8 +274,8 @@ void main() {
       await tester.tap(find.text('Continue to Sign Up'));
       await tester.pump();
 
-      expect(authController.called, isTrue);
-      expect(authController.programmeId, _bse.id);
+      expect(capture.called, isTrue);
+      expect(capture.programmeId, _bse.id);
     });
   });
 }

@@ -33,22 +33,17 @@ const _programmes = [
 ];
 
 class _FakeAcademicProfileRepository implements AcademicProfileRepository {
-  _FakeAcademicProfileRepository({
-    this.completer,
-    this.failCompletion = false,
-    this.programmes = _programmes,
-  });
+  _FakeAcademicProfileRepository({this.completer, this.failCompletion = false});
 
   final Completer<void>? completer;
   final bool failCompletion;
-  final List<AcademicProgramme> programmes;
   int? completedProgrammeId;
   int loadCalls = 0;
 
   @override
   Future<Result<List<AcademicProgramme>>> loadProgrammes() async {
     loadCalls++;
-    return Right(programmes);
+    return const Right(_programmes);
   }
 
   @override
