@@ -104,22 +104,26 @@ const _stopWords = {
   'everything',
 };
 
-/// Picks the best FAQ for [message], or null when nothing is close enough.
+/// Picks the best FAQ candidates for [message].
 ///
 /// Scoring:
 /// - +10 when the message contains the whole question,
-/// - +5 per keyword found in the message as a whole word,
+/// - keyword points weighted by how many FAQs use that keyword:
+///   `ceil(5 / frequency)` so shared topic tags matter less than unique intent
+///   keywords,
 /// - +1 per shared meaningful word longer than three characters.
 ///
-/// Short words, filler words and generic keywords are ignored, and a score of
-/// one is not enough to win, so a single weak hit falls through to the
-/// assistant instead of returning an unrelated FAQ.
-FaqEntry? matchFaq(String message, List<FaqEntry> faqs) {
+/// All FAQs tied at the highest score >= 2 are returned. One result is a
+/// confident match; multiple results mean the student needs to clarify.
+List<FaqEntry> matchFaqCandidates(String message, List<FaqEntry> faqs) {
+  if (faqs.isEmpty) return const [];
+
   final normalized = message.toLowerCase();
   final userWords = _meaningfulWords(normalized);
+  final keywordFrequencies = _keywordFrequencies(faqs);
 
-  FaqEntry? bestMatch;
   var bestScore = 0;
+  final matches = <FaqEntry>[];
 
   for (final faq in faqs) {
     final question = faq.question.toLowerCase();
@@ -127,20 +131,54 @@ FaqEntry? matchFaq(String message, List<FaqEntry> faqs) {
 
     if (normalized.contains(question)) score += 10;
 
+    final seenKeywords = <String>{};
     for (final keyword in faq.keywords) {
-      if (!_isTopicKeyword(keyword)) continue;
-      if (_mentions(normalized, keyword)) score += 5;
+      final key = keyword.trim().toLowerCase();
+      if (!_isTopicKeyword(key) || !seenKeywords.add(key)) continue;
+      if (!_mentions(normalized, key)) continue;
+      score += _keywordWeight(keywordFrequencies[key] ?? 1);
     }
 
     score += userWords.intersection(_meaningfulWords(question)).length;
 
+    if (score < 2) continue;
     if (score > bestScore) {
       bestScore = score;
-      bestMatch = faq;
+      matches
+        ..clear()
+        ..add(faq);
+    } else if (score == bestScore) {
+      matches.add(faq);
     }
   }
 
-  return bestScore >= 2 ? bestMatch : null;
+  return matches;
+}
+
+int _keywordWeight(int frequency) => (5 / frequency).ceil();
+
+Map<String, int> _keywordFrequencies(List<FaqEntry> faqs) {
+  final frequencies = <String, int>{};
+  for (final faq in faqs) {
+    final keywords = <String>{};
+    for (final keyword in faq.keywords) {
+      final normalized = keyword.trim().toLowerCase();
+      if (_isTopicKeyword(normalized)) keywords.add(normalized);
+    }
+    for (final keyword in keywords) {
+      frequencies[keyword] = (frequencies[keyword] ?? 0) + 1;
+    }
+  }
+  return frequencies;
+}
+
+/// Returns the first candidate for [message], or null when nothing matches.
+///
+/// Prefer [matchFaqCandidates] when the caller can ask the student to clarify
+/// between tied matches.
+FaqEntry? matchFaq(String message, List<FaqEntry> faqs) {
+  final matches = matchFaqCandidates(message, faqs);
+  return matches.isEmpty ? null : matches.first;
 }
 
 /// Whether [keyword] carries a topic at all. Short and filler keywords such as

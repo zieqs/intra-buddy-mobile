@@ -15,6 +15,33 @@ const _deadline = FaqEntry(
   keywords: ['deadline', 'last day'],
 );
 
+const _sharedLogbookFaqs = <FaqEntry>[
+  FaqEntry(
+    id: 20,
+    question: 'How do I submit my weekly logbook?',
+    answer: 'Submit through the IMS portal.',
+    keywords: ['logbook', 'submit', 'weekly'],
+  ),
+  FaqEntry(
+    id: 21,
+    question: 'What happens if I submit my logbook late?',
+    answer: 'Late weeks stay submittable.',
+    keywords: ['logbook', 'late', 'missed'],
+  ),
+  FaqEntry(
+    id: 22,
+    question: 'Do I submit my logbook inside INTRA Buddy?',
+    answer: 'No, use the IMS portal.',
+    keywords: ['logbook', 'submit', 'buddy'],
+  ),
+  FaqEntry(
+    id: 23,
+    question: 'When are logbook reminders sent?',
+    answer: 'The day before each deadline.',
+    keywords: ['logbook', 'reminder', 'deadline'],
+  ),
+];
+
 void main() {
   group('matchFaq', () {
     test('returns null when there are no FAQs', () {
@@ -131,6 +158,28 @@ void main() {
       );
 
       expect(matchFaq('I already submitted it', const [late]), same(late));
+    });
+
+    test('returns every FAQ tied on a shared topic keyword', () {
+      final matches = matchFaqCandidates(
+        'Tell me about logbook',
+        _sharedLogbookFaqs,
+      );
+
+      expect(matches, _sharedLogbookFaqs);
+    });
+
+    test('lets a unique intent keyword outrank a shared topic keyword', () {
+      final matches = matchFaqCandidates('logbook late', _sharedLogbookFaqs);
+
+      expect(matches, hasLength(1));
+      expect(matches.single, same(_sharedLogbookFaqs[1]));
+    });
+
+    test('matchFaq keeps returning one FAQ when candidates tie', () {
+      final match = matchFaq('Tell me about logbook', _sharedLogbookFaqs);
+
+      expect(match, same(_sharedLogbookFaqs.first));
     });
   });
 }
