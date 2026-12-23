@@ -426,6 +426,7 @@ The bottom bar is the custom `BuddyDock`: four tabs (Journey, Logbook, Jobs, Bud
   - Filler words (what/when/your/time…) and filler keywords are ignored, and a score of 1 is not enough to win, so an unrelated question falls through to the fallback instead of returning a random FAQ
   - All FAQs tied at the best score are returned; one match becomes the assistant reply, while multiple matches produce a clarification message listing up to four tied FAQ questions with `matched_faq_id` left null
   - A coordinator fallback message is used when nothing matches
+- **Small talk:** `smallTalkReply` in `domain/small_talk.dart` handles whole-message greetings, thanks, goodbyes, capability questions, and acknowledgements with canned replies before FAQ lookup; mixed messages such as “Hello, how do I submit my logbook?” still go to FAQ matching, and small-talk replies have no `matched_faq_id`
 - **UI:** Message bubbles with role-based styling, a chat-history drawer, thinking-trace panel, stop button, an empty state with the brand mark and example prompts
 - **Coverage:** Tests cover the matcher, repository, controller and widgets
 - **Auto-initialization:** Loads the latest session on app start, or creates a new one

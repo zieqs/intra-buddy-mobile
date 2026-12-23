@@ -16,6 +16,60 @@ void main() {
   });
 
   group('findAnswer', () {
+    test('returns a greeting without looking up FAQs', () async {
+      final result = await repository.findAnswer('Hello!');
+
+      result.fold((failure) => fail(failure.message), (message) {
+        expect(message, isNotNull);
+        expect(message!.role, 'assistant');
+        expect(
+          message.content,
+          "Hi! I'm Buddy. Ask me about INTRA milestones, logbooks, "
+          'deadlines, or documents.',
+        );
+        expect(message.matchedFaqId, isNull);
+      });
+      verifyNever(() => dataSource.findAnswerMatches(any()));
+    });
+
+    test('returns a thanks reply with no matched FAQ id', () async {
+      final result = await repository.findAnswer('Thank you');
+
+      result.fold((failure) => fail(failure.message), (message) {
+        expect(
+          message!.content,
+          "You're welcome! Let me know if you need anything else about INTRA.",
+        );
+        expect(message.matchedFaqId, isNull);
+      });
+      verifyNever(() => dataSource.findAnswerMatches(any()));
+    });
+
+    test('does not swallow a greeting mixed with a real question', () async {
+      when(() => dataSource.findAnswerMatches(any())).thenAnswer(
+        (_) async => const [
+          FaqEntry(
+            id: 7,
+            question: 'How do I submit my logbook?',
+            answer: 'Mark the week in the app after the portal.',
+          ),
+        ],
+      );
+
+      final result = await repository.findAnswer(
+        'Hello, how do I submit my logbook?',
+      );
+
+      result.fold((failure) => fail(failure.message), (message) {
+        expect(message!.content, 'Mark the week in the app after the portal.');
+        expect(message.matchedFaqId, 7);
+      });
+      verify(
+        () =>
+            dataSource.findAnswerMatches('Hello, how do I submit my logbook?'),
+      ).called(1);
+    });
+
     test('wraps a matched FAQ as an assistant message', () async {
       when(() => dataSource.findAnswerMatches(any())).thenAnswer(
         (_) async => const [

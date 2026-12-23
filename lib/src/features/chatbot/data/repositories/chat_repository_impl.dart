@@ -4,6 +4,7 @@ import '../../domain/entities/chat_message.dart';
 import '../../domain/entities/chat_session.dart';
 import '../../domain/match_faq.dart';
 import '../../domain/repositories/chat_repository.dart';
+import '../../domain/small_talk.dart';
 import '../datasources/chat_remote_datasource.dart';
 import '../models/chat_message_model.dart';
 import '../models/chat_session_model.dart';
@@ -95,6 +96,19 @@ class ChatRepositoryImpl implements ChatRepository {
 
   @override
   Future<Result<ChatMessage?>> findAnswer(String userMessage) async {
+    final smallTalk = smallTalkReply(userMessage);
+    if (smallTalk != null) {
+      return Right(
+        ChatMessage(
+          id: 0,
+          sessionId: '',
+          role: 'assistant',
+          content: smallTalk,
+          createdAt: DateTime.now(),
+        ),
+      );
+    }
+
     try {
       final matches = await dataSource.findAnswerMatches(userMessage);
       if (matches.isEmpty) return const Right(null);
