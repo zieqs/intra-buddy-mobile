@@ -419,14 +419,15 @@ The bottom bar is the custom `BuddyDock`: four tabs (Journey, Logbook, Jobs, Bud
 - **Tables:** `chat_sessions`, `chat_messages`, `faqs`
 - **Sending:** the controller enters `thinking` before the user write so overlapping sends are ignored; failed user/assistant writes surface a SnackBar instead of silently losing messages; the FAQ lookup runs, the answer streams in after a short "thinking" pause, and is persisted with `matched_faq_id` when streaming completes. `stopStreaming()` finishes an in-flight answer; completion is non-reentrant so double-taps cannot save duplicates. The session list refreshes after creating a session or sending a message so new sessions and titles appear in the history drawer.
 - **Streaming UI:** the message list owns one streaming timer, cancels it on idle/session changes, and resumes streaming if mounted while the controller is already `streaming`.
-- **FAQ matching:** `matchFaq` in `domain/match_faq.dart` (pure, typed with `FaqEntry`):
+- **FAQ matching:** `matchFaqCandidates` in `domain/match_faq.dart` (pure, typed with `FaqEntry`):
   - +10 if the message contains the FAQ question
-  - +5 per keyword found as a whole word (common suffixes allowed, so "reminders" hits "reminder")
+  - keyword points weighted by how many published FAQs use that keyword: `ceil(5 / frequency)`, so shared topic tags like `logbook` count less than unique intent keywords like `late` or `reminder`
   - +1 per shared meaningful word longer than three characters
   - Filler words (what/when/your/time…) and filler keywords are ignored, and a score of 1 is not enough to win, so an unrelated question falls through to the fallback instead of returning a random FAQ
-  - Best match becomes the assistant reply; a coordinator fallback message is used when nothing matches
+  - All FAQs tied at the best score are returned; one match becomes the assistant reply, while multiple matches produce a clarification message listing up to four tied FAQ questions with `matched_faq_id` left null
+  - A coordinator fallback message is used when nothing matches
 - **UI:** Message bubbles with role-based styling, a chat-history drawer, thinking-trace panel, stop button, an empty state with the brand mark and example prompts
-- **Coverage:** 22 tests across the matcher, repository and controller
+- **Coverage:** Tests cover the matcher, repository, controller and widgets
 - **Auto-initialization:** Loads the latest session on app start, or creates a new one
 
 ### 10.4.1 Shared networking / platform notes

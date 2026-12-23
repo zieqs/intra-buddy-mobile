@@ -2,6 +2,7 @@ import 'package:dartz/dartz.dart';
 import '../../../../core/errors/failures.dart';
 import '../../domain/entities/chat_message.dart';
 import '../../domain/entities/chat_session.dart';
+import '../../domain/match_faq.dart';
 import '../../domain/repositories/chat_repository.dart';
 import '../datasources/chat_remote_datasource.dart';
 import '../models/chat_message_model.dart';
@@ -95,21 +96,39 @@ class ChatRepositoryImpl implements ChatRepository {
   @override
   Future<Result<ChatMessage?>> findAnswer(String userMessage) async {
     try {
-      final match = await dataSource.findAnswer(userMessage);
-      if (match == null) return const Right(null);
+      final matches = await dataSource.findAnswerMatches(userMessage);
+      if (matches.isEmpty) return const Right(null);
 
+      final content = matches.length == 1
+          ? matches.first.answer
+          : _clarificationMessage(matches);
       return Right(
         ChatMessage(
           id: 0,
           sessionId: '',
           role: 'assistant',
-          content: match.answer,
-          matchedFaqId: match.id,
+          content: content,
+          matchedFaqId: matches.length == 1 ? matches.first.id : null,
           createdAt: DateTime.now(),
         ),
       );
     } catch (e) {
       return Left(ServerFailure(e.toString()));
     }
+  }
+
+  static String _clarificationMessage(List<FaqEntry> matches) {
+    const maxOptions = 4;
+    final visible = matches.take(maxOptions);
+    final remaining = matches.length - maxOptions;
+    final lines = <String>[
+      'I found more than one answer for that. Which one do you mean?',
+      '',
+      for (final faq in visible) '• ${faq.question}',
+      if (remaining > 0) '• …and $remaining more',
+      '',
+      'Please ask with a bit more detail.',
+    ];
+    return lines.join('\n');
   }
 }

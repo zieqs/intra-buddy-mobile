@@ -99,13 +99,13 @@ class ChatRemoteDataSource {
     }
   }
 
-  Future<FaqEntry?> findAnswer(String userMessage) async {
+  Future<List<FaqEntry>> findAnswerMatches(String userMessage) async {
     final faqs = await supabase
         .from('faqs')
         .select('id, question, answer, keywords')
         .eq('is_published', true);
 
-    return matchFaq(
+    return matchFaqCandidates(
       userMessage,
       faqs
           .map(
