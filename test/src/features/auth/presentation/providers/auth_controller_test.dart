@@ -64,6 +64,15 @@ void main() {
       );
     });
 
+    test('maps database signup errors to actionable guidance', () {
+      expect(
+        AuthController.mapAuthError('Database error saving new user'),
+        "We couldn't complete sign up. Check your Student ID and email, and "
+        'try signing in if you may have registered already. If your details '
+        'are correct and this is your first account, contact your coordinator.',
+      );
+    });
+
     test('maps a captcha rejection to a specific message', () {
       expect(
         AuthController.mapAuthError(

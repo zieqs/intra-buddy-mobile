@@ -84,7 +84,9 @@ class AuthController extends AsyncNotifier<User?> {
       return 'Unable to connect. Please check your internet and try again.';
     }
     if (message.contains('database error')) {
-      return 'Could not complete registration due to a server error. Please try again.';
+      return "We couldn't complete sign up. Check your Student ID and email, and "
+          'try signing in if you may have registered already. If your details '
+          'are correct and this is your first account, contact your coordinator.';
     }
     return 'Something went wrong. Please try again.';
   }
