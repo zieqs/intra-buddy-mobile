@@ -4,27 +4,28 @@
 export const WIDTH = 1080;
 export const HEIGHT = 1920;
 export const FPS = 30;
-export const DURATION = 28;
+export const DURATION = 42;
 export const BPM = 120;
 
 export const SCENES = [
-  { id: 'hook', start: 0, end: 4 },
-  { id: 'reveal', start: 4, end: 8 },
-  { id: 'journey', start: 8, end: 12 },
-  { id: 'logbook', start: 12, end: 18 },
-  { id: 'montage', start: 18, end: 24 },
-  { id: 'endcard', start: 24, end: 28 },
+  { id: 'hook', start: 0, end: 6 },
+  { id: 'reveal', start: 6, end: 12 },
+  { id: 'journey', start: 12, end: 18 },
+  { id: 'logbook', start: 18, end: 28 },
+  { id: 'montage', start: 28, end: 36 },
+  { id: 'endcard', start: 36, end: 42 },
 ];
 
 export const MONTAGE_CUTS = [
-  { id: 'jobs', label: 'Jobs', sub: 'Track every application', start: 18, end: 19.5 },
-  { id: 'docs', label: 'Docs', sub: 'Your document wallet', start: 19.5, end: 21 },
-  { id: 'alerts', label: 'Alerts', sub: 'Never miss a notice', start: 21, end: 22.5 },
-  { id: 'buddy', label: 'Ask Buddy', sub: 'Answers in seconds', start: 22.5, end: 24 },
+  { id: 'jobs', label: 'Jobs', sub: 'Track every application', start: 28, end: 30 },
+  { id: 'docs', label: 'Docs', sub: 'Your document wallet', start: 30, end: 32 },
+  { id: 'alerts', label: 'Alerts', sub: 'Never miss a notice', start: 32, end: 34 },
+  { id: 'buddy', label: 'Ask Buddy', sub: 'Answers in seconds', start: 34, end: 36 },
 ];
 
 export const STILL_TIMES = [
-  0.5, 2, 5, 6.5, 9, 10.5, 13, 14.5, 16, 18.4, 19.8, 21.2, 22.8, 25, 26.5,
+  0.5, 2, 4, 7, 8.5, 10.5, 12.5, 14.5, 16.5, 19, 20.3, 22, 25, 28.5, 31, 33,
+  34.8, 37, 39, 41.8,
 ];
 
 export function clamp(x, lo, hi) {

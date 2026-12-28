@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""Synthesize the 28 s, 120 BPM promo track with numpy + stdlib wave only.
+"""Synthesize the 42 s, 120 BPM promo track with numpy + stdlib wave only.
 
-Structure (2 s bars, 14 bars):
-  bars 1-2  (0-4 s)    soft pad + muted pluck pulse + sparse hat, riser into 4 s
-  bars 3-4  (4-8 s)    impact at 4.0 s, full pad, light kick, lift
-  bars 5-6  (8-12 s)   groove enters: 4-on-floor kick, clap 2/4, 8th hats, bass, arp
-  bars 7-9  (12-18 s)  full groove, celebratory sparkle/impact at 14.0 s
-  bars 10-12 (18-24 s) full energy, busier 16th hats for the montage
-  bars 13-14 (24-28 s) resolve, final hit at 24.0 s, fade out 27.1-28.0 s
+Structure (2 s bars, 21 bars):
+  bars 1-3  (0-6 s)    soft pad + muted pluck pulse + sparse hat, riser into 6 s
+  bars 4-6  (6-12 s)   impact at 6.0 s, full pad, light kick, lift
+  bars 7-9  (12-18 s)  groove enters: 4-on-floor kick, clap 2/4, 8th hats, bass, arp
+  bars 10-14 (18-28 s) full groove, celebratory sparkle/impact at 20.0 s
+  bars 15-18 (28-36 s) full energy, 16th hats for the montage, accents on each cut
+  bars 19-21 (36-42 s) resolve, final hit at 36.0 s, fade out 41.1-42.0 s
 
 No third-party samples. Deterministic (fixed RNG seed).
 """
@@ -20,7 +20,7 @@ SR = 44100
 BPM = 120
 BEAT = 60.0 / BPM          # 0.5 s
 BAR = 4.0 * BEAT           # 2.0 s
-DURATION = 28.0
+DURATION = 42.0
 N = int(round(SR * DURATION))
 OUT = pathlib.Path(__file__).resolve().parent.parent / "src" / "audio" / "promo-beat.wav"
 
@@ -211,21 +211,21 @@ CHORDS = {
     "Am": dict(bass=45, notes=[57, 60, 64, 69]),
     "F": dict(bass=41, notes=[53, 57, 60, 65]),
 }
-PROGRESSION = ["C", "G", "Am", "F"] * 3 + ["F", "C"]
+PROGRESSION = ["C", "G", "Am", "F"] * 5 + ["C"]
 ARP_PATTERN = [0, 1, 2, 3, 2, 1, 2, 3]
 
-for bar in range(14):
+for bar in range(21):
     chord = CHORDS[PROGRESSION[bar]]
     notes = chord["notes"]
     bass_f = midi_hz(chord["bass"])
     t0 = bar * BAR
 
     section = (
-        "intro" if bar < 2 else
-        "reveal" if bar < 4 else
-        "groove" if bar < 6 else
-        "logbook" if bar < 9 else
-        "montage" if bar < 12 else
+        "intro" if bar < 3 else
+        "reveal" if bar < 6 else
+        "groove" if bar < 9 else
+        "logbook" if bar < 14 else
+        "montage" if bar < 18 else
         "outro"
     )
 
@@ -252,14 +252,14 @@ for bar in range(14):
     elif section == "montage":
         step, ag, adecay = 0.25, 0.082, 0.09
     else:
-        step, ag, adecay = (0.25 if bar == 12 else 0.5), 0.065, 0.14
+        step, ag, adecay = (0.25 if bar == 18 else 0.5), 0.065, 0.14
 
     n_steps = int(round(BAR / step))
     for i in range(n_steps):
         note_i = ARP_PATTERN[i % len(ARP_PATTERN)]
         midi = notes[note_i]
-        if bar == 13 and i % 2 == 1:
-            continue  # thin out the final bar
+        if bar >= 19 and i % 2 == 1:
+            continue  # thin out the final bars
         g = ag * (1.0 if i % 4 else 1.18)
         add(pluck(midi_hz(midi), gain=g, decay=adecay), t0 + i * step, pan=0.16 if i % 2 else -0.16)
 
@@ -274,11 +274,11 @@ for bar in range(14):
             g = 0.30 if i % 2 == 0 else 0.24
             add(bass_note(bass_f, BEAT * 0.48, decay=0.10, gain=g), t0 + i * BEAT * 0.5)
     else:
-        if bar == 12:
+        if bar == 18:
             for b in range(4):
                 add(bass_note(bass_f, BEAT * 0.9, decay=0.15, gain=0.24), t0 + b * BEAT)
         else:
-            add(bass_note(bass_f, BAR - 0.05, gain=0.22), t0)
+            add(bass_note(bass_f, BAR - 0.05, gain=0.2), t0)
 
     # --- Drums --------------------------------------------------------------
     if section == "reveal":
@@ -298,7 +298,7 @@ for bar in range(14):
         elif section == "logbook":
             for s in range(8):
                 add(hat(0.085 if s % 2 else 0.055), t0 + s * 0.25, pan=0.18 if s % 2 else -0.18)
-            if bar in (6, 7, 8):
+            if bar in (9, 10, 11, 12, 13):
                 add(hat(0.09, open_=True), t0 + 3 * BEAT + 0.25, pan=0.25)
         else:
             for s in range(8):
@@ -307,31 +307,31 @@ for bar in range(14):
         for b in range(4):
             if b % 2 == 1:
                 add(hat(0.04), t0 + b * BEAT, pan=0.15)
-    elif section == "outro" and bar == 12:
-        for b in range(4):
-            if b % 2 == 0:
-                add(kick(0.7, decay=0.15), t0 + b * BEAT)
+    elif section == "outro" and bar == 18:
         for s in range(4):
             add(hat(0.05), t0 + s * 0.5 + 0.25, pan=0.15)
 
     # --- Transition / accent events ----------------------------------------
-    if bar == 1:
-        add(snare_roll(0.16, 1.0), 3.0)
-        add(riser(0.22, 1.0), 3.0)
+    if bar == 2:
+        add(snare_roll(0.16, 1.0), 5.0)
+        add(riser(0.22, 1.0), 5.0)
 
 # Impacts / hits
-add(impact(0.62), 4.0)
-add(impact(0.50, bright=0.9), 14.0)
-add(sparkle(0.13, notes=(84, 88, 91, 96), step=0.055), 14.0)
-add(riser(0.18, 0.8), 17.2)
-add(impact(0.42, bright=0.8), 18.0)
-# cut accents at 19.5, 21.0, 22.5 (quiet downbeat stabs)
-for tm in (19.5, 21.0, 22.5):
-    add(riser(0.10, 0.35, base=260.0), tm - 0.35)
+add(impact(0.62), 6.0)
+add(riser(0.16, 0.8), 11.2)
+add(impact(0.34, bright=0.7), 12.0)
+add(riser(0.18, 0.9), 19.1)
+add(impact(0.58), 20.0)
+add(sparkle(0.13, notes=(84, 88, 91, 96), step=0.055), 20.0)
+add(riser(0.2, 0.9), 27.1)
+add(impact(0.42, bright=0.8), 28.0)
+# cut accents at 30.0, 32.0, 34.0 (quiet downbeat stabs)
+for tm in (30.0, 32.0, 34.0):
+    add(riser(0.1, 0.35, base=260.0), tm - 0.35)
     add(impact(0.24, bright=0.7), tm)
-add(riser(0.22, 0.9), 23.1)
-add(impact(0.66), 24.0)
-add(sparkle(0.10, notes=(72, 76, 79, 84), step=0.07, decay=0.12), 24.0)
+add(riser(0.22, 0.9), 35.1)
+add(impact(0.66), 36.0)
+add(sparkle(0.1, notes=(72, 76, 79, 84), step=0.07, decay=0.12), 36.0)
 
 # ---------------------------------------------------------------------------
 # Master: fades, normalize, write WAV
@@ -339,8 +339,8 @@ add(sparkle(0.10, notes=(72, 76, 79, 84), step=0.07, decay=0.12), 24.0)
 t_all = np.arange(N, dtype=np.float64) / SR
 # fade in 0.05 s
 mix *= np.clip(t_all / 0.05, 0.0, 1.0)[:, None]
-# fade out 27.1 -> 28.0 s
-fade = np.clip((DURATION - t_all) / (DURATION - 27.1), 0.0, 1.0)
+# fade out 41.1 -> 42.0 s
+fade = np.clip((DURATION - t_all) / (DURATION - 41.1), 0.0, 1.0)
 mix *= fade[:, None]
 
 peak = np.max(np.abs(mix))

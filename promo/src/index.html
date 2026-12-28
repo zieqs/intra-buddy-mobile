@@ -68,33 +68,36 @@
       <div class="caption" id="caption-journey">Your whole INTRA journey — one trail.</div>
     </section>
 
-    <!-- 12-18s: Logbook -->
+    <!-- 18-28s: Logbook -->
     <section class="scene" id="scene-logbook" data-scene="logbook">
-      <div class="caption" id="caption-logbook">Weekly logbooks, done in seconds.</div>
+      <div class="caption caption-logbook" id="caption-logbook">
+        <div class="caption-main">Track your logbook. Don't rewrite it.</div>
+        <div class="caption-sub" id="caption-logbook-sub">Submit on the UniKL portal — mark it done here.</div>
+      </div>
     </section>
 
-    <!-- 18-24s: Montage -->
+    <!-- 28-36s: Montage -->
     <section class="scene" id="scene-montage" data-scene="montage">
       <div id="cut-flash" aria-hidden="true"></div>
       <div class="m-label" data-cut="jobs">
-        <div class="m-label-main">Jobs</div>
-        <div class="m-label-sub">Track every application</div>
+        <div class="m-label-main"></div>
+        <div class="m-label-sub"></div>
       </div>
       <div class="m-label" data-cut="docs">
-        <div class="m-label-main">Docs</div>
-        <div class="m-label-sub">Your document wallet</div>
+        <div class="m-label-main"></div>
+        <div class="m-label-sub"></div>
       </div>
       <div class="m-label" data-cut="alerts">
-        <div class="m-label-main">Alerts</div>
-        <div class="m-label-sub">Never miss a notice</div>
+        <div class="m-label-main"></div>
+        <div class="m-label-sub"></div>
       </div>
       <div class="m-label" data-cut="buddy">
-        <div class="m-label-main">Ask Buddy</div>
-        <div class="m-label-sub">Answers in seconds</div>
+        <div class="m-label-main"></div>
+        <div class="m-label-sub"></div>
       </div>
     </section>
 
-    <!-- 24-28s: End card -->
+    <!-- 36-42s: End card -->
     <section class="scene" id="scene-endcard" data-scene="endcard">
       <div class="endcard-field" aria-hidden="true"></div>
       <div class="endcard-inner" id="endcard-inner">
@@ -148,6 +151,9 @@
               <div class="phone-callout" id="phone-callout">
                 <div class="callout-pill">Next task</div>
               </div>
+              <div class="phone-track-callout" id="phone-track-callout">
+                <div class="track-pill">Tracking only</div>
+              </div>
               <div class="tap-dot" id="tap-dot"><span class="tap-ring"></span><span class="tap-core"></span></div>
             </div>
             <div class="phone-glare" aria-hidden="true"></div>
@@ -157,6 +163,7 @@
     </div>
 
     <canvas id="confetti" width="1080" height="1920" aria-hidden="true"></canvas>
+    <div id="fade-navy" aria-hidden="true"></div>
     <div id="vignette" aria-hidden="true"></div>
   </div>
   <script type="module" src="main.js"></script>

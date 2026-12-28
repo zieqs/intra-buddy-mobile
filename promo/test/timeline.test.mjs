@@ -11,18 +11,18 @@ test('constants match the video spec', () => {
   assert.equal(WIDTH, 1080);
   assert.equal(HEIGHT, 1920);
   assert.equal(FPS, 30);
-  assert.equal(DURATION, 28);
+  assert.equal(DURATION, 42);
   assert.equal(BPM, 120);
 });
 
 test('SCENES ids and boundaries match the cut list and are contiguous', () => {
   const expected = [
-    { id: 'hook', start: 0, end: 4 },
-    { id: 'reveal', start: 4, end: 8 },
-    { id: 'journey', start: 8, end: 12 },
-    { id: 'logbook', start: 12, end: 18 },
-    { id: 'montage', start: 18, end: 24 },
-    { id: 'endcard', start: 24, end: 28 },
+    { id: 'hook', start: 0, end: 6 },
+    { id: 'reveal', start: 6, end: 12 },
+    { id: 'journey', start: 12, end: 18 },
+    { id: 'logbook', start: 18, end: 28 },
+    { id: 'montage', start: 28, end: 36 },
+    { id: 'endcard', start: 36, end: 42 },
   ];
   assert.deepEqual(SCENES, expected);
   for (let i = 1; i < SCENES.length; i++) {
@@ -30,18 +30,18 @@ test('SCENES ids and boundaries match the cut list and are contiguous', () => {
   }
 });
 
-test('frame math covers exactly 840 frames', () => {
-  assert.equal(frameCount(), 840);
+test('frame math covers exactly 1260 frames', () => {
+  assert.equal(frameCount(), 1260);
   assert.equal(frameTime(0), 0);
-  assert.ok(frameTime(839) < 28);
+  assert.ok(frameTime(1259) < 42);
 });
 
 test('sceneAt resolves boundaries and clamps out-of-range times', () => {
   const cases = [
-    [0, 'hook'], [3.99, 'hook'], [4, 'reveal'], [7.99, 'reveal'],
-    [8, 'journey'], [11.99, 'journey'], [12, 'logbook'], [17.99, 'logbook'],
-    [18, 'montage'], [23.99, 'montage'], [24, 'endcard'], [27.99, 'endcard'],
-    [28, 'endcard'], [-1, 'hook'], [100, 'endcard'],
+    [0, 'hook'], [5.99, 'hook'], [6, 'reveal'], [11.99, 'reveal'],
+    [12, 'journey'], [17.99, 'journey'], [18, 'logbook'], [27.99, 'logbook'],
+    [28, 'montage'], [35.99, 'montage'], [36, 'endcard'], [41.99, 'endcard'],
+    [42, 'endcard'], [-1, 'hook'], [100, 'endcard'],
   ];
   for (const [t, id] of cases) {
     assert.equal(sceneAt(t).id, id, `sceneAt(${t})`);
@@ -49,33 +49,33 @@ test('sceneAt resolves boundaries and clamps out-of-range times', () => {
 });
 
 test('sceneLocalTime and sceneProgress clamp to the scene', () => {
-  assert.equal(sceneLocalTime('journey', 9), 1);
-  assert.equal(sceneLocalTime('journey', 6), 0);
-  assert.equal(sceneLocalTime('journey', 13), 4);
-  assert.equal(sceneProgress('logbook', 15), 0.5);
+  assert.equal(sceneLocalTime('journey', 13), 1);
+  assert.equal(sceneLocalTime('journey', 10), 0);
+  assert.equal(sceneLocalTime('journey', 19), 6);
+  assert.equal(sceneProgress('logbook', 23), 0.5);
 });
 
 test('montageAt resolves the four cuts and labels', () => {
-  assert.equal(montageAt(17.9), null);
-  assert.equal(montageAt(24), null);
-  assert.equal(montageAt(18).id, 'jobs');
-  assert.equal(montageAt(19.49).id, 'jobs');
-  assert.equal(montageAt(19.5).id, 'docs');
-  assert.equal(montageAt(21).id, 'alerts');
-  assert.equal(montageAt(22.5).id, 'buddy');
-  assert.equal(montageAt(23.99).id, 'buddy');
+  assert.equal(montageAt(27.9), null);
+  assert.equal(montageAt(36), null);
+  assert.equal(montageAt(28).id, 'jobs');
+  assert.equal(montageAt(29.99).id, 'jobs');
+  assert.equal(montageAt(30).id, 'docs');
+  assert.equal(montageAt(32).id, 'alerts');
+  assert.equal(montageAt(34).id, 'buddy');
+  assert.equal(montageAt(35.99).id, 'buddy');
   assert.deepEqual(MONTAGE_CUTS, [
-    { id: 'jobs', label: 'Jobs', sub: 'Track every application', start: 18, end: 19.5 },
-    { id: 'docs', label: 'Docs', sub: 'Your document wallet', start: 19.5, end: 21 },
-    { id: 'alerts', label: 'Alerts', sub: 'Never miss a notice', start: 21, end: 22.5 },
-    { id: 'buddy', label: 'Ask Buddy', sub: 'Answers in seconds', start: 22.5, end: 24 },
+    { id: 'jobs', label: 'Jobs', sub: 'Track every application', start: 28, end: 30 },
+    { id: 'docs', label: 'Docs', sub: 'Your document wallet', start: 30, end: 32 },
+    { id: 'alerts', label: 'Alerts', sub: 'Never miss a notice', start: 32, end: 34 },
+    { id: 'buddy', label: 'Ask Buddy', sub: 'Answers in seconds', start: 34, end: 36 },
   ]);
 });
 
 test('STILL_TIMES is sorted and within the duration', () => {
   assert.deepEqual(STILL_TIMES, [...STILL_TIMES].sort((a, b) => a - b));
   for (const t of STILL_TIMES) {
-    assert.ok(t >= 0 && t < 28, `still time ${t}`);
+    assert.ok(t >= 0 && t < 42, `still time ${t}`);
   }
 });
 

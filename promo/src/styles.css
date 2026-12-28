@@ -392,6 +392,29 @@ body {
   will-change: transform, opacity;
 }
 
+#caption-logbook {
+  top: 1545px;
+}
+
+.caption-main {
+  font-family: 'Fredoka', sans-serif;
+  font-weight: 600;
+  font-size: 60px;
+  line-height: 1.14;
+  letter-spacing: -0.5px;
+  color: var(--light);
+}
+
+.caption-sub {
+  margin-top: 14px;
+  font-family: 'Nunito', sans-serif;
+  font-weight: 700;
+  font-size: 36px;
+  line-height: 1.25;
+  color: var(--ice);
+  will-change: transform, opacity;
+}
+
 /* ---------- Phone mockup (8-24 s) ---------- */
 
 #phone-halo {
@@ -586,6 +609,35 @@ body {
   font-size: 19px;
   letter-spacing: 0.2px;
   box-shadow: 0 8px 18px rgba(15, 42, 74, 0.35);
+}
+
+.phone-track-callout {
+  position: absolute;
+  left: 24px;
+  right: 24px;
+  top: 390px;
+  height: 66px;
+  z-index: 3;
+  border-radius: 16px;
+  border: 2.5px solid rgba(37, 99, 235, 0.95);
+  box-shadow: 0 0 0 5px rgba(37, 99, 235, 0.15), 0 0 34px rgba(37, 99, 235, 0.4);
+  opacity: 0;
+  will-change: transform, opacity;
+}
+
+.track-pill {
+  position: absolute;
+  top: -19px;
+  right: 14px;
+  padding: 5px 15px;
+  border-radius: 999px;
+  background: var(--blue);
+  color: var(--white);
+  font-family: 'Nunito', sans-serif;
+  font-weight: 800;
+  font-size: 17px;
+  letter-spacing: 0.2px;
+  box-shadow: 0 6px 14px rgba(15, 42, 74, 0.35);
 }
 
 .tap-dot {
@@ -786,6 +838,16 @@ body {
   width: 1080px;
   height: 1920px;
   pointer-events: none;
+}
+
+#fade-navy {
+  position: absolute;
+  inset: 0;
+  z-index: 55;
+  background: var(--navy);
+  opacity: 0;
+  pointer-events: none;
+  will-change: opacity;
 }
 
 #vignette {
