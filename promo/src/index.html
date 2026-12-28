@@ -63,17 +63,68 @@
       </div>
     </section>
 
-    <!-- 8-12s: Journey (Task 6) -->
-    <section class="scene" id="scene-journey" data-scene="journey"></section>
+    <!-- 8-12s: Journey -->
+    <section class="scene" id="scene-journey" data-scene="journey">
+      <div class="caption" id="caption-journey">Your whole INTRA journey — one trail.</div>
+    </section>
 
-    <!-- 12-18s: Logbook (Task 6) -->
-    <section class="scene" id="scene-logbook" data-scene="logbook"></section>
+    <!-- 12-18s: Logbook -->
+    <section class="scene" id="scene-logbook" data-scene="logbook">
+      <div class="caption" id="caption-logbook">Weekly logbooks, done in seconds.</div>
+    </section>
 
     <!-- 18-24s: Montage (Task 7) -->
     <section class="scene" id="scene-montage" data-scene="montage"></section>
 
     <!-- 24-28s: End card (Task 7) -->
     <section class="scene" id="scene-endcard" data-scene="endcard"></section>
+
+    <!-- Shared 3D phone mockup (8-24 s) -->
+    <div id="phone-halo" aria-hidden="true"></div>
+    <div id="phone-persp" aria-hidden="true">
+      <div id="phone">
+        <div class="phone-frame">
+          <div class="phone-screen">
+            <div class="phone-status">
+              <span class="ps-time">9:41</span>
+              <div class="ps-island"></div>
+              <span class="ps-icons">
+                <svg width="20" height="15" viewBox="0 0 20 15" fill="none">
+                  <rect x="0" y="10" width="3.4" height="5" rx="1" fill="#0F2A4A" />
+                  <rect x="5.5" y="7.5" width="3.4" height="7.5" rx="1" fill="#0F2A4A" />
+                  <rect x="11" y="4.5" width="3.4" height="10.5" rx="1" fill="#0F2A4A" />
+                  <rect x="16.5" y="1" width="3.4" height="14" rx="1" fill="#0F2A4A" />
+                </svg>
+                <svg width="24" height="17" viewBox="0 0 24 17" fill="none">
+                  <path d="M1.5 6.2C7.6 0.9 16.4 0.9 22.5 6.2" stroke="#0F2A4A" stroke-width="2.4" stroke-linecap="round" />
+                  <path d="M4.8 9.8C9.1 6 14.9 6 19.2 9.8" stroke="#0F2A4A" stroke-width="2.4" stroke-linecap="round" />
+                  <circle cx="12" cy="14" r="2.2" fill="#0F2A4A" />
+                </svg>
+                <svg width="34" height="16" viewBox="0 0 34 16" fill="none">
+                  <rect x="1" y="1" width="28" height="14" rx="4.5" stroke="#0F2A4A" stroke-width="1.8" opacity="0.55" />
+                  <rect x="3.5" y="3.5" width="20" height="9" rx="2.2" fill="#0F2A4A" />
+                  <rect x="30.5" y="5" width="2.6" height="6" rx="1.2" fill="#0F2A4A" opacity="0.55" />
+                </svg>
+              </span>
+            </div>
+            <div class="phone-content">
+              <img class="screen-img" data-screen="journey" src="assets/screens/journey.png" alt="" />
+              <img class="screen-img" data-screen="logbook" src="assets/screens/logbook.png" alt="" />
+              <img class="screen-img" data-screen="logbook-submitted" src="assets/screens/logbook-submitted.png" alt="" />
+              <img class="screen-img" data-screen="jobs" src="assets/screens/jobs.png" alt="" />
+              <img class="screen-img" data-screen="docs" src="assets/screens/documents.png" alt="" />
+              <img class="screen-img" data-screen="alerts" src="assets/screens/notifications.png" alt="" />
+              <img class="screen-img" data-screen="buddy" src="assets/screens/chat.png" alt="" />
+              <div class="phone-callout" id="phone-callout">
+                <div class="callout-pill">Next task</div>
+              </div>
+              <div class="tap-dot" id="tap-dot"><span class="tap-ring"></span><span class="tap-core"></span></div>
+            </div>
+            <div class="phone-glare" aria-hidden="true"></div>
+          </div>
+        </div>
+      </div>
+    </div>
 
     <canvas id="confetti" width="1080" height="1920" aria-hidden="true"></canvas>
     <div id="vignette" aria-hidden="true"></div>

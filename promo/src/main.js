@@ -1,4 +1,5 @@
-import { WIDTH, HEIGHT, FPS, DURATION, SCENES, STILL_TIMES, easing } from './timeline.js';
+import { WIDTH, HEIGHT, FPS, DURATION, SCENES, MONTAGE_CUTS, STILL_TIMES, easing, montageAt } from './timeline.js';
+import { renderConfetti } from './confetti.js';
 
 const clamp = (x, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, x));
 const lerp = (a, b, p) => a + (b - a) * p;
@@ -126,6 +127,182 @@ function renderReveal(t) {
 }
 
 // ---------------------------------------------------------------------------
+// Phone mockup + Journey (8-12 s) + Logbook (12-18 s)
+// ---------------------------------------------------------------------------
+const phonePersp = $('#phone-persp');
+const phone = $('#phone');
+const phoneHalo = $('#phone-halo');
+const screenImgs = Object.fromEntries(
+  [...document.querySelectorAll('.screen-img')].map((el) => [el.dataset.screen, el]),
+);
+const phoneCallout = $('#phone-callout');
+const tapDot = $('#tap-dot');
+const tapCore = $('.tap-core', tapDot);
+const tapRing = $('.tap-ring', tapDot);
+let currentScreen = null;
+const phoneStatus = $('.phone-status');
+
+function setScreen(name) {
+  if (currentScreen === name) return;
+  currentScreen = name;
+  for (const [key, el] of Object.entries(screenImgs)) {
+    el.style.display = key === name ? 'block' : 'none';
+  }
+  phoneStatus.classList.toggle('on-blue', name === 'logbook-submitted');
+}
+
+function renderPhone(t) {
+  const visible = t >= 7.85 && t <= 24.15;
+  phonePersp.style.display = visible ? 'block' : 'none';
+  phoneHalo.style.display = visible ? 'block' : 'none';
+  if (!visible) return;
+
+  let screen = 'journey';
+  let x = 0;
+  let y = 0;
+  let rx = 0;
+  let ry = 0;
+  let rz = 0;
+  let scale = 1;
+  let opacity = 1;
+
+  phoneCallout.style.opacity = '0';
+  tapDot.style.opacity = '0';
+
+  if (t < 12) {
+    // Journey: rises and rotates into a 3D-tilted pose, then drifts.
+    const p = E.easeOutCubic(prog(t, 8.0, 9.0));
+    const drift = prog(t, 9.0, 9.4);
+    ry = lerp(-34, -16, p) + 4 * Math.sin((t - 9) * 0.55) * drift;
+    rx = lerp(12, 5, p) + 1.2 * Math.sin((t - 9) * 0.7 + 1) * drift;
+    rz = lerp(-8, -2.5, p) + 1.2 * Math.sin((t - 9) * 0.5) * drift;
+    y = lerp(190, 0, p) + 8 * Math.sin((t - 9) * 1.1) * drift;
+    scale = lerp(0.78, 0.95, p) + 0.02 * prog(t, 9, 12);
+    opacity = clamp(prog(t, 7.88, 8.15));
+    screen = 'journey';
+
+    // Callout ring over the "Week 9 / Open week 9" card (9.2-10.65 s)
+    const cp = E.easeOutCubic(prog(t, 9.2, 9.45)) * (1 - E.easeInOutCubic(prog(t, 10.4, 10.65)));
+    phoneCallout.style.opacity = String(cp);
+    phoneCallout.style.transform = `scale(${1 + 0.015 * Math.sin((t - 9.2) * 6)})`;
+  } else if (t < 18) {
+    // Logbook: levels out, tap indicator presses "Mark submitted", then celebration + confetti.
+    screen = t < 14.0 ? 'logbook' : 'logbook-submitted';
+    const q = E.easeOutCubic(prog(t, 12.0, 13.0));
+    const drift = prog(t, 13.0, 13.4);
+    ry = lerp(-12.6, -3, q) + 1.2 * Math.sin((t - 13) * 0.9) * drift;
+    rx = lerp(5.9, 1, q);
+    rz = lerp(-1.3, 0, q);
+    const popWindow = prog(t, 14.0, 14.42);
+    const pop = t >= 14.0 && t < 14.42 ? Math.sin(popWindow * Math.PI) : 0;
+    y = lerp(-1.3, 0, q) + 4 * Math.sin((t - 13) * 1.5) * drift - pop * 14;
+    scale = lerp(0.97, 1.0, q) + 0.035 * pop + 0.04 * prog(t, 14.5, 18);
+
+    // Tap indicator (13.15-14.08 s) over the "Mark submitted" button
+    const tapIn = E.easeOutCubic(prog(t, 13.15, 13.35));
+    const tapOut = 1 - E.easeInOutCubic(prog(t, 13.95, 14.08));
+    const tapAlpha = tapIn * tapOut;
+    tapDot.style.opacity = String(tapAlpha);
+    const press = 1 - 0.18 * Math.sin(prog(t, 13.55, 13.85) * Math.PI);
+    tapCore.style.transform = `scale(${press})`;
+    const ringP = prog(t, 13.72, 14.05);
+    tapRing.style.opacity = ringP > 0 && ringP < 1 ? String((1 - ringP) * 0.95) : '0';
+    tapRing.style.transform = `scale(${lerp(0.55, 2.4, E.easeOutCubic(ringP))})`;
+  } else {
+    // Montage camera moves (18-24 s); one pose per cut.
+    const cut = montageAt(t) || MONTAGE_CUTS[MONTAGE_CUTS.length - 1];
+    screen = cut.id;
+    const local = t - cut.start;
+    const q = E.easeOutCubic(prog(local, 0, 0.34));
+    if (cut.id === 'jobs') {
+      ry = lerp(20, -9, q);
+      rx = lerp(6, 3, q);
+      rz = lerp(4, -2, q);
+      x = lerp(120, 0, q);
+      y = 10 + 6 * Math.sin(local * 2);
+      scale = 0.98;
+    } else if (cut.id === 'docs') {
+      ry = lerp(10, 6, q);
+      rx = lerp(-9, 4, q);
+      rz = lerp(2, -1, q);
+      x = lerp(-60, 0, q);
+      y = lerp(30, 0, q);
+      scale = 1.01;
+    } else if (cut.id === 'alerts') {
+      ry = lerp(-12, -5, q);
+      rx = 2;
+      rz = lerp(5, 0, q);
+      x = 0;
+      y = 0;
+      scale = lerp(0.95, 1.03, E.easeOutBack(prog(local, 0, 0.3)));
+    } else {
+      ry = 6 + 1.5 * Math.sin(local * 1.6);
+      rx = 2;
+      rz = 1.5 * Math.sin(local * 1.3);
+      x = 0;
+      y = 8 * Math.sin(local * 1.5);
+      scale = 1.0;
+    }
+    opacity = 1 - E.easeInOutCubic(prog(t, 23.88, 24.12));
+  }
+
+  setScreen(screen);
+  phone.style.opacity = String(opacity);
+  phone.style.transform =
+    `translate3d(${x}px, ${y}px, 0) rotateX(${rx}deg) rotateY(${ry}deg) rotateZ(${rz}deg) scale(${scale})`;
+  phoneHalo.style.opacity = String(0.92 * opacity);
+  phoneHalo.style.transform = `scale(${0.92 + 0.06 * Math.sin(t * 0.9)})`;
+}
+
+// ---------------------------------------------------------------------------
+// Captions for Journey + Logbook
+// ---------------------------------------------------------------------------
+const captionJourney = $('#caption-journey');
+const captionLogbook = $('#caption-logbook');
+
+function renderCaptions(t) {
+  {
+    const p = E.easeOutCubic(prog(t, 8.45, 9.05));
+    const out = 1 - E.easeInOutCubic(prog(t, 11.7, 12.0));
+    captionJourney.style.opacity = String(p * out);
+    captionJourney.style.transform = `translate3d(0, ${lerp(46, 0, p)}px, 0)`;
+  }
+  {
+    const p = E.easeOutCubic(prog(t, 12.2, 12.8));
+    const out = 1 - E.easeInOutCubic(prog(t, 17.65, 17.95));
+    captionLogbook.style.opacity = String(p * out);
+    captionLogbook.style.transform = `translate3d(0, ${lerp(46, 0, p)}px, 0)`;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Confetti layer (14.0-17.3 s)
+// ---------------------------------------------------------------------------
+const confettiCanvas = $('#confetti');
+const confettiCtx = confettiCanvas.getContext('2d');
+let confettiOn = false;
+
+function renderConfettiAt(t) {
+  const active = t >= 14.0 && t < 17.3;
+  if (active) {
+    confettiCanvas.style.display = 'block';
+    renderConfetti(confettiCtx, t, {
+      burstTime: 14.0,
+      colors: ['#2563EB', '#10BFC0', '#FFC53D', '#FFFFFF', '#60A5FA', '#F4F8FF'],
+      width: WIDTH,
+      height: HEIGHT,
+      originX: 540,
+      originY: 800,
+    });
+    confettiOn = true;
+  } else if (confettiOn) {
+    confettiCtx.clearRect(0, 0, WIDTH, HEIGHT);
+    confettiCanvas.style.display = 'none';
+    confettiOn = false;
+  }
+}
+
+// ---------------------------------------------------------------------------
 // Master render
 // ---------------------------------------------------------------------------
 function renderAt(t) {
@@ -134,6 +311,9 @@ function renderAt(t) {
   renderScenes(time);
   renderHook(time);
   renderReveal(time);
+  renderPhone(time);
+  renderCaptions(time);
+  renderConfettiAt(time);
 }
 
 const ready = (async () => {
