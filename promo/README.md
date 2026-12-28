@@ -5,21 +5,24 @@ real app screens inside a 3D phone mockup, brand motion graphics, a generated 12
 track, rendered frame-by-frame with Playwright + FFmpeg.
 
 **Output:** [`out/intra-buddy-promo-9x16.mp4`](out/intra-buddy-promo-9x16.mp4) — 1080×1920,
-30 fps, 28.0 s, H.264 + AAC. Poster: `out/poster.png`. Contact sheet:
+30 fps, 42.0 s, H.264 + AAC. Poster: `out/poster.png`. Contact sheet:
 `out/contact-sheet.png`.
 
 ## Storyboard
 
 | Time | Scene | Caption |
 |---|---|---|
-| 0–4 s | Hook — scattered internship cards floating on navy | "Internship admin is a lot." |
-| 4–8 s | Reveal — app icon pops in over a blue/teal bloom | "Meet INTRA Buddy" / "Your INTRA companion" |
-| 8–12 s | Journey — 3D-tilted phone, real Journey screen, "Next task" callout | "Your whole INTRA journey — one trail." |
-| 12–18 s | Logbook — tap "Mark submitted", celebration screen + confetti burst | "Weekly logbooks, done in seconds." |
-| 18–24 s | Montage — Jobs, Docs, Alerts, Ask Buddy (1.5 s cuts) | "Jobs / Docs / Alerts / Ask Buddy" + sub-lines |
-| 24–28 s | End card — logo mark, title, tagline, FYP/UniKL line | "Every step, on track." |
+| 0–6 s | Hook — scattered internship cards floating on navy | "Internship admin is a lot." |
+| 6–12 s | Reveal — app icon pops in over a blue/teal bloom | "Meet INTRA Buddy" / "Your INTRA companion" |
+| 12–18 s | Journey — 3D-tilted phone, real Journey screen, "Next task" callout | "Your whole INTRA journey — one trail." |
+| 18–28 s | Logbook — "Tracking only" callout around the portal note, tap "Mark submitted", celebration + confetti burst at 20 s | "Track your logbook. Don't rewrite it." / "Submit on the UniKL portal — mark it done here." |
+| 28–36 s | Montage — Jobs, Docs, Alerts, Ask Buddy (2 s cuts) | "Jobs / Docs / Alerts / Ask Buddy" + sub-lines |
+| 36–42 s | End card — logo mark, title, tagline, FYP/UniKL line; fades to navy | "Every step, on track." |
 
-Scene cuts land on 2-second bars of the 120 BPM track.
+Scene cuts land on 2-second bars of the 120 BPM track. The Logbook scene makes
+clear that INTRA Buddy only **tracks** the weekly logbook: the in-phone callout
+frames the app's own note ("Submit the logbook through the INTRA portal first, then
+mark it here.") with a "Tracking only" pill, and the caption states it in words.
 
 ## How to re-render
 
@@ -29,7 +32,7 @@ Prerequisites: Node 20+, FFmpeg (with libx264 + aac), Python 3 + numpy + Pillow.
 cd promo
 npm install                      # Playwright
 npx playwright install chromium  # one-time browser download
-npm run render                   # 840 frames → out/intra-buddy-promo-9x16.mp4
+npm run render                   # 1260 frames (42 s @ 30 fps) → out/intra-buddy-promo-9x16.mp4
 ```
 
 Render stills at any timestamp (comma-separated seconds):
@@ -50,12 +53,12 @@ promo/
     index.html, styles.css   stage markup + brand/phone/scene styling
     timeline.js              scenes, montage cuts, easings, frame math (unit-tested)
     main.js                  deterministic renderAt(t) for every scene
-    confetti.js              seeded canvas confetti burst at 14.0 s
+    confetti.js              seeded canvas confetti burst at 20.0 s
     assets/
       branding/              icon + mark copied from repo assets/branding
       fonts/                 Fredoka + Nunito copied from repo assets/fonts
       screens/               real app screenshots (1080×2134, status bar cropped)
-      audio/promo-beat.wav   generated 28 s track (+ LICENSE.md)
+      audio/promo-beat.wav   generated 42 s track (+ LICENSE.md)
   tools/
     render.mjs               Playwright stills/frames + FFmpeg encode
     make_music.py            numpy synth for promo-beat.wav
@@ -162,8 +165,8 @@ Never commit the promo password, tokens, or `.env`; `promo/.local/` is git-ignor
 
 ## Verification
 
-- `ffprobe` on the output: h264 1080×1920 30 fps, aac 44.1 kHz stereo, duration 28.0 s.
-- Audio: mean ≈ −19.6 dB, peak −1.0 dB.
+- `ffprobe` on the output: h264 1080×1920 30 fps, aac 44.1 kHz stereo, duration 42.0 s.
+- Audio: mean ≈ −19.8 dB, peak −1.0 dB.
 - `cd promo && npm test` covers the timeline math (scene boundaries, montage cuts,
   easings, frame count) and the browser stage readiness (all fonts/images must load;
   an aborted image makes `window.__promo.ready` reject, so the render exits non-zero).
