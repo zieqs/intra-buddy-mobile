@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=1080, initial-scale=1" />
+  <title>INTRA Buddy — Promo</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="stage">
+    <!-- Shared animated background -->
+    <div id="bg" aria-hidden="true">
+      <div class="glow glow-a"></div>
+      <div class="glow glow-b"></div>
+      <div class="glow glow-c"></div>
+      <div class="bg-dots"></div>
+    </div>
+
+    <!-- 0-4s: Hook -->
+    <section class="scene" id="scene-hook" data-scene="hook">
+      <div class="scene-inner" id="hook-inner">
+        <div class="hcard" id="hcard-doc">
+          <div class="hc-icon hc-pdf">PDF</div>
+          <div class="hc-copy">
+            <div class="hc-title">Logbook_Week9.pdf</div>
+            <div class="hc-sub">Due Sunday</div>
+          </div>
+        </div>
+        <div class="hcard hcard-bubble" id="hcard-chat">
+          <div class="hc-bubble-text">Where do I submit my logbook?</div>
+        </div>
+        <div class="hcard" id="hcard-alert">
+          <div class="hc-dot"></div>
+          <div class="hc-copy">
+            <div class="hc-title">New notification</div>
+            <div class="hc-sub">Logbook due tomorrow</div>
+          </div>
+        </div>
+        <div class="hcard" id="hcard-job">
+          <div class="hc-copy">
+            <div class="hc-title">Petronas Digital</div>
+            <div class="hc-sub">Application · Interview</div>
+          </div>
+          <div class="hc-pill">Interview</div>
+        </div>
+
+        <div class="hook-copy">
+          <div class="hook-title">Internship admin<br /><span>is a lot.</span></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4-8s: Reveal -->
+    <section class="scene" id="scene-reveal" data-scene="reveal">
+      <div class="reveal-bloom" id="reveal-bloom"></div>
+      <div class="reveal-ring" id="reveal-ring"></div>
+      <div class="reveal-icon-wrap" id="reveal-icon-wrap">
+        <img class="reveal-icon" src="assets/branding/intra_buddy_icon.png" alt="INTRA Buddy app icon" />
+      </div>
+      <div class="reveal-copy">
+        <div class="reveal-title" id="reveal-title">Meet INTRA Buddy</div>
+        <div class="reveal-sub" id="reveal-sub">Your INTRA companion</div>
+      </div>
+    </section>
+
+    <!-- 8-12s: Journey (Task 6) -->
+    <section class="scene" id="scene-journey" data-scene="journey"></section>
+
+    <!-- 12-18s: Logbook (Task 6) -->
+    <section class="scene" id="scene-logbook" data-scene="logbook"></section>
+
+    <!-- 18-24s: Montage (Task 7) -->
+    <section class="scene" id="scene-montage" data-scene="montage"></section>
+
+    <!-- 24-28s: End card (Task 7) -->
+    <section class="scene" id="scene-endcard" data-scene="endcard"></section>
+
+    <canvas id="confetti" width="1080" height="1920" aria-hidden="true"></canvas>
+    <div id="vignette" aria-hidden="true"></div>
+  </div>
+  <script type="module" src="main.js"></script>
+</body>
+</html>
