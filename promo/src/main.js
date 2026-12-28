@@ -19,6 +19,8 @@ const glowB = $('.glow-b');
 const glowC = $('.glow-c');
 
 function renderBackground(t) {
+  glowB.style.opacity = '1';
+  glowC.style.opacity = '1';
   glowA.style.transform = `translate(${Math.sin(t * 0.35) * 40}px, ${Math.cos(t * 0.3) * 36}px) scale(${1 + 0.06 * Math.sin(t * 0.28)})`;
   glowB.style.transform = `translate(${Math.cos(t * 0.3 + 1) * 54}px, ${Math.sin(t * 0.26) * 44}px) scale(${1 + 0.08 * Math.sin(t * 0.24 + 1.2)})`;
   glowC.style.transform = `translate(${Math.sin(t * 0.24 + 2) * 40}px, ${Math.cos(t * 0.22 + 0.5) * 30}px) scale(${1 + 0.07 * Math.sin(t * 0.32 + 2.3)})`;
@@ -219,28 +221,28 @@ function renderPhone(t) {
       rx = lerp(6, 3, q);
       rz = lerp(4, -2, q);
       x = lerp(120, 0, q);
-      y = 10 + 6 * Math.sin(local * 2);
+      y = -8 + 6 * Math.sin(local * 2);
       scale = 0.98;
     } else if (cut.id === 'docs') {
       ry = lerp(10, 6, q);
       rx = lerp(-9, 4, q);
       rz = lerp(2, -1, q);
       x = lerp(-60, 0, q);
-      y = lerp(30, 0, q);
+      y = lerp(30, -18, q);
       scale = 1.01;
     } else if (cut.id === 'alerts') {
       ry = lerp(-12, -5, q);
       rx = 2;
       rz = lerp(5, 0, q);
       x = 0;
-      y = 0;
+      y = -18;
       scale = lerp(0.95, 1.03, E.easeOutBack(prog(local, 0, 0.3)));
     } else {
       ry = 6 + 1.5 * Math.sin(local * 1.6);
       rx = 2;
       rz = 1.5 * Math.sin(local * 1.3);
       x = 0;
-      y = 8 * Math.sin(local * 1.5);
+      y = -18 + 8 * Math.sin(local * 1.5);
       scale = 1.0;
     }
     opacity = 1 - E.easeInOutCubic(prog(t, 23.88, 24.12));
@@ -303,6 +305,90 @@ function renderConfettiAt(t) {
 }
 
 // ---------------------------------------------------------------------------
+// Montage labels + cut accents (18-24 s)
+// ---------------------------------------------------------------------------
+const montageLabels = Object.fromEntries(
+  [...document.querySelectorAll('.m-label')].map((el) => [el.dataset.cut, el]),
+);
+const cutFlash = $('#cut-flash');
+
+function renderMontage(t) {
+  for (const cut of MONTAGE_CUTS) {
+    const el = montageLabels[cut.id];
+    const active = t >= cut.start && t < cut.end;
+    if (!active) {
+      el.style.display = 'none';
+      continue;
+    }
+    const local = t - cut.start;
+    const pop = E.easeOutBack(clamp(local / 0.3));
+    el.style.display = 'block';
+    el.style.opacity = String(clamp(local / 0.1));
+    el.style.transform = `translate3d(0, ${lerp(30, 0, E.easeOutCubic(clamp(local / 0.22)))}px, 0) scale(${lerp(0.82, 1, pop)})`;
+  }
+
+  let flash = 0;
+  for (const cut of MONTAGE_CUTS) {
+    const local = t - cut.start;
+    if (local >= 0 && local < 0.18) flash = Math.max(flash, 1 - local / 0.18);
+  }
+  cutFlash.style.opacity = String(0.22 * flash);
+
+  const cutIdx = MONTAGE_CUTS.findIndex((c) => t >= c.start && t < c.end);
+  if (cutIdx >= 0) {
+    const bx = [-130, 170, -70, 150][cutIdx];
+    const by = [-40, 130, 90, -20][cutIdx];
+    glowB.style.transform = `translate(${bx}px, ${by}px) scale(${1.05 + 0.04 * Math.sin(t * 2.1)})`;
+    glowB.style.opacity = String(0.9 + 0.1 * Math.sin(t * 1.7 + cutIdx));
+    glowC.style.transform = `translate(${-bx * 0.6}px, ${-by * 0.5}px) scale(1.08)`;
+    glowC.style.opacity = String(0.85 + 0.15 * Math.sin(t * 1.4 + 1 + cutIdx));
+  }
+}
+
+// ---------------------------------------------------------------------------
+// End card (24-28 s)
+// ---------------------------------------------------------------------------
+const endcardInner = $('#endcard-inner');
+const endcardHalo = $('#endcard-halo');
+const endcardMarkWrap = $('#endcard-mark-wrap');
+const endcardTitle = $('#endcard-title');
+const endcardTagline = $('#endcard-tagline');
+const endcardRule = $('#endcard-rule');
+const endcardFyp = $('#endcard-fyp');
+
+function renderEndcard(t) {
+  const local = t - 24;
+  if (local < -0.3) return;
+
+  endcardInner.style.transform = `scale(${1 + 0.018 * clamp(local / 4)})`;
+
+  const haloP = E.easeOutCubic(clamp(local / 0.9));
+  endcardHalo.style.opacity = String(lerp(0.2, 1, haloP));
+  endcardHalo.style.transform = `scale(${lerp(0.6, 1.05, haloP)})`;
+
+  const mp = E.easeOutBack(clamp(local / 0.7));
+  endcardMarkWrap.style.opacity = String(clamp(local / 0.2));
+  endcardMarkWrap.style.transform =
+    `translate3d(0, ${Math.sin(local * 1.5) * 8 * clamp((local - 0.7) / 0.5)}px, 0) rotate(${lerp(-8, 0, E.easeOutCubic(clamp(local / 0.7)))}deg) scale(${lerp(0.4, 1, mp)})`;
+
+  const tp = E.easeOutCubic(clamp((local - 0.35) / 0.6));
+  endcardTitle.style.opacity = String(tp);
+  endcardTitle.style.transform = `translate3d(0, ${lerp(60, 0, tp)}px, 0) scale(${lerp(0.96, 1, tp)})`;
+
+  const gp = E.easeOutCubic(clamp((local - 0.55) / 0.6));
+  endcardTagline.style.opacity = String(gp);
+  endcardTagline.style.transform = `translate3d(0, ${lerp(40, 0, gp)}px, 0)`;
+
+  const rp = E.easeOutCubic(clamp((local - 0.7) / 0.5));
+  endcardRule.style.opacity = String(rp);
+  endcardRule.style.transform = `scaleX(${lerp(0.2, 1, rp)})`;
+
+  const fp = E.easeOutCubic(clamp((local - 0.8) / 0.55));
+  endcardFyp.style.opacity = String(fp);
+  endcardFyp.style.transform = `translate3d(0, ${lerp(24, 0, fp)}px, 0)`;
+}
+
+// ---------------------------------------------------------------------------
 // Master render
 // ---------------------------------------------------------------------------
 function renderAt(t) {
@@ -314,6 +400,8 @@ function renderAt(t) {
   renderPhone(time);
   renderCaptions(time);
   renderConfettiAt(time);
+  renderMontage(time);
+  renderEndcard(time);
 }
 
 const ready = (async () => {
