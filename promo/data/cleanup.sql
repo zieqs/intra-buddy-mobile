@@ -1,18 +1,33 @@
--- Removes every row and storage object created for the fictional promo student
+-- Removes every database row created for the fictional promo student
 -- (promo.aisya@s.unikl.edu.my). Run only when the promo account is no longer
 -- needed; do not run before the final video is approved.
 --
--- Note: deleting storage.objects metadata rows removes the object records; the
--- underlying files are cleaned up by Supabase's storage maintenance. For an
--- immediate full purge, also delete the folder in the Storage dashboard.
+-- Notes:
+-- * Storage files: Supabase blocks direct DELETEs on storage.objects
+--   ("Direct deletion from storage tables is not allowed. Use the Storage API
+--   instead."). Before running this script, remove the promo student's folder
+--   (3 PDFs) via the Storage dashboard or the Storage API:
+--     bucket: student-documents
+--     folder: <promo user id>/   (get it from public.users by the email above)
+-- * public.student_management_audit is append-only (DB trigger
+--   reject_student_audit_change) and cannot be deleted from; any audit rows
+--   mentioning this account are retained by design. The promo account has
+--   never been managed through the coordinator dashboard, so none exist.
 
 begin;
 
-delete from storage.objects
-where bucket_id = 'student-documents'
-  and name like (
-    (select id::text from public.users where email = 'promo.aisya@s.unikl.edu.my') || '/%'
-  );
+-- Logbook reviews referencing the promo student's logbook weeks
+delete from public.logbook_reviews lr
+using public.weekly_logbook_tracking w, public.users u
+where lr.logbook_id = w.id
+  and w.student_id = u.id
+  and u.email = 'promo.aisya@s.unikl.edu.my';
+
+-- Coordinator assignments for the promo student
+delete from public.coordinator_student_assignments csa
+using public.users u
+where csa.student_id = u.id
+  and u.email = 'promo.aisya@s.unikl.edu.my';
 
 delete from public.notifications
 where recipient_id in (select id from public.users where email = 'promo.aisya@s.unikl.edu.my');
