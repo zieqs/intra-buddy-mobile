@@ -417,7 +417,19 @@ const ready = (async () => {
   await Promise.all(fontSpecs.map((f) => document.fonts.load(f)));
   await document.fonts.ready;
   const imgs = [...document.images];
-  await Promise.all(imgs.map((img) => (img.decode ? img.decode().catch(() => {}) : Promise.resolve())));
+  await Promise.all(
+    imgs.map(async (img) => {
+      const src = img.getAttribute('src') || '(inline image)';
+      try {
+        await img.decode();
+      } catch {
+        throw new Error(`Image failed to load: ${src}`);
+      }
+      if (!img.naturalWidth || !img.naturalHeight) {
+        throw new Error(`Image has no pixels: ${src}`);
+      }
+    }),
+  );
   renderAt(0);
   return true;
 })();
