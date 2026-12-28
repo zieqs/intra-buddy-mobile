@@ -5,7 +5,7 @@ Structure (2 s bars, 21 bars):
   bars 1-3  (0-6 s)    soft pad + muted pluck pulse + sparse hat, riser into 6 s
   bars 4-6  (6-12 s)   impact at 6.0 s, full pad, light kick, lift
   bars 7-9  (12-18 s)  groove enters: 4-on-floor kick, clap 2/4, 8th hats, bass, arp
-  bars 10-14 (18-28 s) full groove, celebratory sparkle/impact at 20.0 s
+  bars 10-14 (18-28 s) full groove, celebratory sparkle/impact at 24.0 s
   bars 15-18 (28-36 s) full energy, 16th hats for the montage, accents on each cut
   bars 19-21 (36-42 s) resolve, final hit at 36.0 s, fade out 41.1-42.0 s
 
@@ -320,9 +320,9 @@ for bar in range(21):
 add(impact(0.62), 6.0)
 add(riser(0.16, 0.8), 11.2)
 add(impact(0.34, bright=0.7), 12.0)
-add(riser(0.18, 0.9), 19.1)
-add(impact(0.58), 20.0)
-add(sparkle(0.13, notes=(84, 88, 91, 96), step=0.055), 20.0)
+add(riser(0.18, 0.9), 23.1)
+add(impact(0.58), 24.0)
+add(sparkle(0.13, notes=(84, 88, 91, 96), step=0.055), 24.0)
 add(riser(0.2, 0.9), 27.1)
 add(impact(0.42, bright=0.8), 28.0)
 # cut accents at 30.0, 32.0, 34.0 (quiet downbeat stabs)

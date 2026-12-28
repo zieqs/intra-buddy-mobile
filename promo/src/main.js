@@ -135,6 +135,9 @@ function renderReveal(t) {
 const phonePersp = $('#phone-persp');
 const phone = $('#phone');
 const phoneHalo = $('#phone-halo');
+const motionVideos = Object.fromEntries(
+  [...document.querySelectorAll('.screen-video')].map((el) => [el.dataset.motion, el]),
+);
 const screenImgs = Object.fromEntries(
   [...document.querySelectorAll('.screen-img')].map((el) => [el.dataset.screen, el]),
 );
@@ -143,19 +146,61 @@ const phoneTrackCallout = $('#phone-track-callout');
 const tapDot = $('#tap-dot');
 const tapCore = $('.tap-core', tapDot);
 const tapRing = $('.tap-ring', tapDot);
-let currentScreen = null;
+const tapSheet = $('#tap-dot-sheet');
+const tapSheetCore = $('.tap-core', tapSheet);
+const tapSheetRing = $('.tap-ring', tapSheet);
 const phoneStatus = $('.phone-status');
 
+// Each edited clip starts at its stage time and runs for its encoded duration.
+const MOTION_CLIPS = {
+  journey: { start: 13.0, duration: 4.366 },
+  logbook: { start: 18.0, duration: 9.966 },
+  jobs: { start: 28.0, duration: 1.966 },
+  alerts: { start: 32.0, duration: 2.0 },
+  buddy: { start: 34.0, duration: 1.966 },
+};
+
+const pendingSeeks = [];
+
 function setScreen(name) {
-  if (currentScreen === name) return;
-  currentScreen = name;
+  for (const [key, el] of Object.entries(motionVideos)) {
+    el.style.display = key === name ? 'block' : 'none';
+  }
   for (const [key, el] of Object.entries(screenImgs)) {
     el.style.display = key === name ? 'block' : 'none';
   }
-  phoneStatus.classList.toggle('on-blue', name === 'logbook-submitted');
 }
 
-const SUBMIT_TIME = 20.0;
+function activeScreen(t) {
+  if (t < 18) return 'journey';
+  if (t < 28) return 'logbook';
+  if (t < 30) return 'jobs';
+  if (t < 32) return 'docs';
+  if (t < 34) return 'alerts';
+  return 'buddy';
+}
+
+function renderMotion(t) {
+  const name = activeScreen(t);
+  const cfg = MOTION_CLIPS[name];
+  const video = motionVideos[name];
+  if (!cfg || !video) return;
+  const vt = Math.max(0, Math.min(t - cfg.start, cfg.duration - 0.02));
+  if (Math.abs(video.currentTime - vt) > 0.0005) {
+    pendingSeeks.push(
+      new Promise((resolve) => {
+        const done = () => {
+          video.removeEventListener('seeked', done);
+          resolve();
+        };
+        video.addEventListener('seeked', done);
+        video.currentTime = vt;
+      }),
+    );
+  }
+}
+
+const SUBMIT_TIME = 24.0;
 
 function renderPhone(t) {
   const visible = t >= 11.85 && t <= 36.15;
@@ -163,7 +208,9 @@ function renderPhone(t) {
   phoneHalo.style.display = visible ? 'block' : 'none';
   if (!visible) return;
 
-  let screen = 'journey';
+  const screen = activeScreen(t);
+  setScreen(screen);
+
   let x = 0;
   let y = 0;
   let rx = 0;
@@ -175,9 +222,10 @@ function renderPhone(t) {
   phoneCallout.style.opacity = '0';
   phoneTrackCallout.style.opacity = '0';
   tapDot.style.opacity = '0';
+  tapSheet.style.opacity = '0';
 
   if (t < 18) {
-    // Journey (12-18 s): rises and rotates into a 3D-tilted pose, then drifts.
+    // Journey (12-18 s): rises into a 3D-tilted pose; the recording scrolls the trail.
     const p = E.easeOutCubic(prog(t, 12.0, 13.3));
     const drift = prog(t, 13.3, 13.8);
     ry = lerp(-34, -16, p) + 4 * Math.sin((t - 13.3) * 0.45) * drift;
@@ -186,15 +234,13 @@ function renderPhone(t) {
     y = lerp(190, 0, p) + 8 * Math.sin((t - 13.3) * 0.8) * drift;
     scale = lerp(0.78, 0.95, p) + 0.02 * prog(t, 13.3, 18);
     opacity = clamp(prog(t, 11.88, 12.2));
-    screen = 'journey';
 
-    // Callout ring over the "Week 9 / Open week 9" card (13.9-16.0 s)
-    const cp = E.easeOutCubic(prog(t, 13.9, 14.2)) * (1 - E.easeInOutCubic(prog(t, 15.7, 16.0)));
+    // Callout ring over the "Week 9 / Open week 9" card (13.0-14.75 s, before scroll)
+    const cp = E.easeOutCubic(prog(t, 13.0, 13.3)) * (1 - E.easeInOutCubic(prog(t, 14.45, 14.75)));
     phoneCallout.style.opacity = String(cp);
-    phoneCallout.style.transform = `scale(${1 + 0.015 * Math.sin((t - 13.9) * 5)})`;
+    phoneCallout.style.transform = `scale(${1 + 0.015 * Math.sin((t - 13.0) * 5)})`;
   } else if (t < 28) {
-    // Logbook (18-28 s): levels out, "Tracking only" callout, tap, celebration + confetti.
-    screen = t < SUBMIT_TIME ? 'logbook' : 'logbook-submitted';
+    // Logbook (18-28 s): real interaction clip; celebration lands at 24.0 s.
     const q = E.easeOutCubic(prog(t, 18.0, 19.4));
     const drift = prog(t, 19.4, 20.0);
     ry = lerp(-12.6, -3, q) + 1.2 * Math.sin((t - 19.4) * 0.7) * drift;
@@ -205,24 +251,33 @@ function renderPhone(t) {
     y = lerp(-1.3, -20, q) + 3 * Math.sin((t - 19.4) * 1.2) * drift - pop * 16;
     scale = lerp(0.97, 1.0, q) + 0.04 * pop + 0.02 * prog(t, SUBMIT_TIME + 0.6, 28);
 
-    // "Tracking only" callout around the app's own portal note (18.6-20.1 s)
-    const tcall = E.easeOutCubic(prog(t, 18.6, 18.95)) * (1 - E.easeInOutCubic(prog(t, 19.92, 20.12)));
+    // "Tracking only" callout around the app's own portal note (18.8-22.15 s)
+    const tcall = E.easeOutCubic(prog(t, 18.8, 19.15)) * (1 - E.easeInOutCubic(prog(t, 21.9, 22.15)));
     phoneTrackCallout.style.opacity = String(tcall);
-    phoneTrackCallout.style.transform = `scale(${1 + 0.012 * Math.sin((t - 18.6) * 5)})`;
+    phoneTrackCallout.style.transform = `scale(${1 + 0.012 * Math.sin((t - 18.8) * 5)})`;
 
-    // Tap indicator (19.35-20.12 s) over the "Mark submitted" button
-    const tapIn = E.easeOutCubic(prog(t, 19.35, 19.62));
-    const tapOut = 1 - E.easeInOutCubic(prog(t, 19.98, 20.12));
-    tapDot.style.opacity = String(tapIn * tapOut);
-    const press = 1 - 0.18 * Math.sin(prog(t, 19.7, 19.98) * Math.PI);
-    tapCore.style.transform = `scale(${press})`;
-    const ringP = prog(t, 19.84, 20.14);
-    tapRing.style.opacity = ringP > 0 && ringP < 1 ? String((1 - ringP) * 0.95) : '0';
-    tapRing.style.transform = `scale(${lerp(0.55, 2.4, E.easeOutCubic(ringP))})`;
+    // Tap 1 on "Mark submitted" (around 20.45-20.7 s, as the sheet slides in)
+    const t1In = E.easeOutCubic(prog(t, 20.28, 20.45));
+    const t1Out = 1 - E.easeInOutCubic(prog(t, 20.72, 20.88));
+    tapDot.style.opacity = String(t1In * t1Out);
+    const press1 = 1 - 0.18 * Math.sin(prog(t, 20.42, 20.72) * Math.PI);
+    tapCore.style.transform = `scale(${press1})`;
+    const ring1 = prog(t, 20.55, 20.82);
+    tapRing.style.opacity = ring1 > 0 && ring1 < 1 ? String((1 - ring1) * 0.95) : '0';
+    tapRing.style.transform = `scale(${lerp(0.55, 2.4, E.easeOutCubic(ring1))})`;
+
+    // Tap 2 on the confirmation sheet's "Mark submitted" (around 22.2 s)
+    const t2In = E.easeOutCubic(prog(t, 21.92, 22.05));
+    const t2Out = 1 - E.easeInOutCubic(prog(t, 22.18, 22.34));
+    tapSheet.style.opacity = String(t2In * t2Out);
+    const press2 = 1 - 0.18 * Math.sin(prog(t, 22.08, 22.3) * Math.PI);
+    tapSheetCore.style.transform = `scale(${press2})`;
+    const ring2 = prog(t, 22.16, 22.4);
+    tapSheetRing.style.opacity = ring2 > 0 && ring2 < 1 ? String((1 - ring2) * 0.95) : '0';
+    tapSheetRing.style.transform = `scale(${lerp(0.55, 2.4, E.easeOutCubic(ring2))})`;
   } else {
     // Montage camera moves (28-36 s): 2 s per cut.
     const cut = montageAt(t) || MONTAGE_CUTS[MONTAGE_CUTS.length - 1];
-    screen = cut.id;
     const local = t - cut.start;
     const q = E.easeOutCubic(prog(local, 0, 0.55));
     if (cut.id === 'jobs') {
@@ -257,7 +312,7 @@ function renderPhone(t) {
     opacity = 1 - E.easeInOutCubic(prog(t, 35.88, 36.12));
   }
 
-  setScreen(screen);
+  phoneStatus.classList.toggle('on-blue', t >= SUBMIT_TIME && t < 28);
   phone.style.opacity = String(opacity);
   phone.style.transform =
     `translate3d(${x}px, ${y}px, 0) rotateX(${rx}deg) rotateY(${ry}deg) rotateZ(${rz}deg) scale(${scale})`;
@@ -425,6 +480,9 @@ function renderAt(t) {
   renderMontage(time);
   renderEndcard(time);
   fadeNavy.style.opacity = String(E.easeInOutCubic(prog(time, DURATION - 0.9, DURATION - 0.02)));
+  renderMotion(time);
+  const waits = pendingSeeks.splice(0);
+  return Promise.all(waits).then(() => true);
 }
 
 const ready = (async () => {
@@ -453,7 +511,38 @@ const ready = (async () => {
       }
     }),
   );
-  renderAt(0);
+  const videos = [...document.querySelectorAll('video')];
+  await Promise.all(
+    videos.map(
+      (v) =>
+        new Promise((resolve, reject) => {
+          const src = v.getAttribute('src') || '(inline video)';
+          if (v.error) {
+            reject(new Error(`Video failed to load: ${src}`));
+            return;
+          }
+          if (v.readyState >= 2) {
+            resolve();
+            return;
+          }
+          const ok = () => {
+            cleanup();
+            resolve();
+          };
+          const fail = () => {
+            cleanup();
+            reject(new Error(`Video failed to load: ${src}`));
+          };
+          const cleanup = () => {
+            v.removeEventListener('loadeddata', ok);
+            v.removeEventListener('error', fail);
+          };
+          v.addEventListener('loadeddata', ok, { once: true });
+          v.addEventListener('error', fail, { once: true });
+        }),
+    ),
+  );
+  await renderAt(0);
   return true;
 })();
 

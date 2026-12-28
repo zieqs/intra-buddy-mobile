@@ -71,8 +71,47 @@ function startServer(root) {
         return;
       }
       const data = await readFile(file);
+      const type = MIME[path.extname(file)] ?? 'application/octet-stream';
+      const range = req.headers.range;
+      if (typeof range === 'string') {
+        const m = /^bytes=(\d*)-(\d*)$/.exec(range);
+        if (!m) {
+          res.writeHead(416, { 'Content-Range': `bytes */${data.length}` });
+          res.end();
+          return;
+        }
+        let start = m[1] === '' ? null : Number(m[1]);
+        let end = m[2] === '' ? null : Number(m[2]);
+        if (start === null && end === null) {
+          res.writeHead(416, { 'Content-Range': `bytes */${data.length}` });
+          res.end();
+          return;
+        }
+        if (start === null) {
+          start = Math.max(0, data.length - end);
+          end = data.length - 1;
+        } else if (end === null || end >= data.length) {
+          end = data.length - 1;
+        }
+        if (start > end || start >= data.length) {
+          res.writeHead(416, { 'Content-Range': `bytes */${data.length}` });
+          res.end();
+          return;
+        }
+        res.writeHead(206, {
+          'Content-Type': type,
+          'Content-Range': `bytes ${start}-${end}/${data.length}`,
+          'Accept-Ranges': 'bytes',
+          'Content-Length': end - start + 1,
+          'Cache-Control': 'no-store',
+        });
+        res.end(data.subarray(start, end + 1));
+        return;
+      }
       res.writeHead(200, {
-        'Content-Type': MIME[path.extname(file)] ?? 'application/octet-stream',
+        'Content-Type': type,
+        'Content-Length': data.length,
+        'Accept-Ranges': 'bytes',
         'Cache-Control': 'no-store',
       });
       res.end(data);
@@ -104,7 +143,7 @@ async function openPage(port) {
 
 async function capture(page, t, file) {
   await page.evaluate(async (time) => {
-    window.__promo.renderAt(time);
+    await window.__promo.renderAt(time);
     await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
   }, t);
   await page.screenshot({ path: file, type: 'png' });
