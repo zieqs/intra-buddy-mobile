@@ -15,7 +15,7 @@ track, rendered frame-by-frame with Playwright + FFmpeg.
 | 0–6 s | Hook — scattered internship cards floating on navy | "Internship admin is a lot." |
 | 6–12 s | Reveal — app icon pops in over a blue/teal bloom | "Meet INTRA Buddy" / "Your INTRA companion" |
 | 12–18 s | Journey — 3D-tilted phone, real Journey screen scrolling down the trail, "Next task" callout | "Your whole INTRA journey — one trail." |
-| 18–28 s | Logbook — "Tracking only" callout around the portal note, real tap → confirmation sheet → tap → submitting → celebration with confetti at 24 s | "Track your logbook. Don't rewrite it." / "Submit on the UniKL portal — mark it done here." |
+| 18–28 s | Logbook — "Tracking only" callout around the portal note, real tap → confirmation sheet → tap → submitting → celebration with confetti at 24 s | "Logbook tracking — not writing." / "Submit on the UniKL portal, then mark it done here." |
 | 28–36 s | Montage — real motion cuts: Jobs ("Add application" sheet), Docs (document wallet), Alerts (swipe-archive + Undo), Ask Buddy (prompt → streaming answer) | "Jobs / Docs / Alerts / Ask Buddy" + sub-lines |
 | 36–42 s | End card — logo mark, title, tagline, FYP/UniKL line; fades to navy | "Every step, on track." |
 
