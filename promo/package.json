@@ -1,0 +1,13 @@
+{
+  "name": "intra-buddy-promo",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "stills": "node tools/render.mjs --stills",
+    "render": "node tools/render.mjs --video"
+  },
+  "devDependencies": {
+    "playwright": "^1.66.1"
+  }
+}

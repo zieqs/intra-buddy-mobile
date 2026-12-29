@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=1080, initial-scale=1" />
+  <title>INTRA Buddy — Promo</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="stage">
+    <!-- Shared animated background -->
+    <div id="bg" aria-hidden="true">
+      <div class="glow glow-a"></div>
+      <div class="glow glow-b"></div>
+      <div class="glow glow-c"></div>
+      <div class="bg-dots"></div>
+    </div>
+
+    <!-- 0-4s: Hook -->
+    <section class="scene" id="scene-hook" data-scene="hook">
+      <div class="scene-inner" id="hook-inner">
+        <div class="hcard" id="hcard-doc">
+          <div class="hc-icon hc-pdf">PDF</div>
+          <div class="hc-copy">
+            <div class="hc-title">Logbook_Week9.pdf</div>
+            <div class="hc-sub">Due Sunday</div>
+          </div>
+        </div>
+        <div class="hcard hcard-bubble" id="hcard-chat">
+          <div class="hc-bubble-text">Where do I submit my logbook?</div>
+        </div>
+        <div class="hcard" id="hcard-alert">
+          <div class="hc-dot"></div>
+          <div class="hc-copy">
+            <div class="hc-title">New notification</div>
+            <div class="hc-sub">Logbook due tomorrow</div>
+          </div>
+        </div>
+        <div class="hcard" id="hcard-job">
+          <div class="hc-copy">
+            <div class="hc-title">Petronas Digital</div>
+            <div class="hc-sub">Application · Interview</div>
+          </div>
+          <div class="hc-pill">Interview</div>
+        </div>
+
+        <div class="hook-copy">
+          <div class="hook-title">Internship admin<br /><span>is a lot.</span></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4-8s: Reveal -->
+    <section class="scene" id="scene-reveal" data-scene="reveal">
+      <div class="reveal-bloom" id="reveal-bloom"></div>
+      <div class="reveal-ring" id="reveal-ring"></div>
+      <div class="reveal-icon-wrap" id="reveal-icon-wrap">
+        <img class="reveal-icon" src="assets/branding/intra_buddy_icon.png" alt="INTRA Buddy app icon" />
+      </div>
+      <div class="reveal-copy">
+        <div class="reveal-title" id="reveal-title">Meet INTRA Buddy</div>
+        <div class="reveal-sub" id="reveal-sub">Your INTRA companion</div>
+      </div>
+    </section>
+
+    <!-- 8-12s: Journey -->
+    <section class="scene" id="scene-journey" data-scene="journey">
+      <div class="caption" id="caption-journey">Your whole INTRA journey — one trail.</div>
+    </section>
+
+    <!-- 18-28s: Logbook -->
+    <section class="scene" id="scene-logbook" data-scene="logbook">
+      <div class="caption caption-logbook" id="caption-logbook">
+        <div class="caption-main">Logbook tracking — not writing.</div>
+        <div class="caption-sub" id="caption-logbook-sub">Submit on the UniKL portal, then mark it done here.</div>
+      </div>
+    </section>
+
+    <!-- 28-36s: Montage -->
+    <section class="scene" id="scene-montage" data-scene="montage">
+      <div id="cut-flash" aria-hidden="true"></div>
+      <div class="m-label" data-cut="jobs">
+        <div class="m-label-main"></div>
+        <div class="m-label-sub"></div>
+      </div>
+      <div class="m-label" data-cut="docs">
+        <div class="m-label-main"></div>
+        <div class="m-label-sub"></div>
+      </div>
+      <div class="m-label" data-cut="alerts">
+        <div class="m-label-main"></div>
+        <div class="m-label-sub"></div>
+      </div>
+      <div class="m-label" data-cut="buddy">
+        <div class="m-label-main"></div>
+        <div class="m-label-sub"></div>
+      </div>
+    </section>
+
+    <!-- 36-42s: End card -->
+    <section class="scene" id="scene-endcard" data-scene="endcard">
+      <div class="endcard-field" aria-hidden="true"></div>
+      <div class="endcard-inner" id="endcard-inner">
+        <div class="endcard-halo" id="endcard-halo" aria-hidden="true"></div>
+        <div class="endcard-mark-wrap" id="endcard-mark-wrap">
+          <img class="endcard-mark" src="assets/branding/intra_buddy_mark.png" alt="INTRA Buddy logo" />
+        </div>
+        <div class="endcard-title" id="endcard-title">INTRA Buddy</div>
+        <div class="endcard-tagline" id="endcard-tagline">Every step, on track.</div>
+        <div class="endcard-rule" id="endcard-rule" aria-hidden="true"></div>
+        <div class="endcard-fyp" id="endcard-fyp">Final Year Project · UniKL</div>
+      </div>
+    </section>
+
+    <!-- Shared 3D phone mockup (8-24 s) -->
+    <div id="phone-halo" aria-hidden="true"></div>
+    <div id="phone-persp" aria-hidden="true">
+      <div id="phone">
+        <div class="phone-frame">
+          <div class="phone-screen">
+            <div class="phone-status">
+              <span class="ps-time">9:41</span>
+              <div class="ps-island"></div>
+              <span class="ps-icons">
+                <svg width="20" height="15" viewBox="0 0 20 15" fill="none">
+                  <rect x="0" y="10" width="3.4" height="5" rx="1" fill="#0F2A4A" />
+                  <rect x="5.5" y="7.5" width="3.4" height="7.5" rx="1" fill="#0F2A4A" />
+                  <rect x="11" y="4.5" width="3.4" height="10.5" rx="1" fill="#0F2A4A" />
+                  <rect x="16.5" y="1" width="3.4" height="14" rx="1" fill="#0F2A4A" />
+                </svg>
+                <svg width="24" height="17" viewBox="0 0 24 17" fill="none">
+                  <path d="M1.5 6.2C7.6 0.9 16.4 0.9 22.5 6.2" stroke="#0F2A4A" stroke-width="2.4" stroke-linecap="round" />
+                  <path d="M4.8 9.8C9.1 6 14.9 6 19.2 9.8" stroke="#0F2A4A" stroke-width="2.4" stroke-linecap="round" />
+                  <circle cx="12" cy="14" r="2.2" fill="#0F2A4A" />
+                </svg>
+                <svg width="34" height="16" viewBox="0 0 34 16" fill="none">
+                  <rect x="1" y="1" width="28" height="14" rx="4.5" stroke="#0F2A4A" stroke-width="1.8" opacity="0.55" />
+                  <rect x="3.5" y="3.5" width="20" height="9" rx="2.2" fill="#0F2A4A" />
+                  <rect x="30.5" y="5" width="2.6" height="6" rx="1.2" fill="#0F2A4A" opacity="0.55" />
+                </svg>
+              </span>
+            </div>
+            <div class="phone-content">
+              <video class="screen-video" data-motion="journey" muted playsinline preload="auto" src="assets/motion/journey.webm"></video>
+              <video class="screen-video" data-motion="logbook" muted playsinline preload="auto" src="assets/motion/logbook.webm"></video>
+              <video class="screen-video" data-motion="jobs" muted playsinline preload="auto" src="assets/motion/jobs.webm"></video>
+              <img class="screen-img" data-screen="docs" src="assets/screens/documents.png" alt="" />
+              <video class="screen-video" data-motion="alerts" muted playsinline preload="auto" src="assets/motion/alerts.webm"></video>
+              <video class="screen-video" data-motion="buddy" muted playsinline preload="auto" src="assets/motion/buddy.webm"></video>
+              <div class="phone-callout" id="phone-callout">
+                <div class="callout-pill">Next task</div>
+              </div>
+              <div class="phone-track-callout" id="phone-track-callout">
+                <div class="track-pill">Tracking only</div>
+              </div>
+              <div class="tap-dot" id="tap-dot"><span class="tap-ring"></span><span class="tap-core"></span></div>
+              <div class="tap-dot" id="tap-dot-sheet"><span class="tap-ring"></span><span class="tap-core"></span></div>
+            </div>
+            <div class="phone-glare" aria-hidden="true"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <canvas id="confetti" width="1080" height="1920" aria-hidden="true"></canvas>
+    <div id="fade-navy" aria-hidden="true"></div>
+    <div id="vignette" aria-hidden="true"></div>
+  </div>
+  <script type="module" src="main.js"></script>
+</body>
+</html>
