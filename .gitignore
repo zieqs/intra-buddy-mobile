@@ -1,3 +1,6 @@
+# Local UAT working documents (kept out of git/GitHub)
+docs/uat/
+
 # Miscellaneous
 *.class
 *.log
